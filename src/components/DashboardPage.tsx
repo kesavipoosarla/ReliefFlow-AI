@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import React from 'react';
 import type { AppDatabaseState, ResourceCategory } from '../types/domain';
+import { HistoricalBenchmarkSection } from './HistoricalBenchmarkSection';
 import { formatShortTime, SemanticStatus, severityToTone } from './StatusText';
 
 export type NavPageId =
@@ -435,6 +436,11 @@ export function DashboardPage({ db, onNavigate }: DashboardPageProps) {
           ))}
         </div>
       </section>
+
+      {/* Multi-Year Historical Disaster Benchmarks */}
+      <HistoricalBenchmarkSection
+        onOpenAiForecast={() => onNavigate('agents')}
+      />
     </div>
   );
 }

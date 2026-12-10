@@ -1,4 +1,8 @@
-import type { AppDatabaseState, SimulatedWeatherCondition } from '../types/domain';
+import type {
+  AppDatabaseState,
+  HistoricalDisasterRecord,
+  SimulatedWeatherCondition,
+} from '../types/domain';
 
 export const SIMULATED_WEATHER_PRESETS: Record<string, SimulatedWeatherCondition> = {
   Cyclone: {
@@ -8,7 +12,8 @@ export const SIMULATED_WEATHER_PRESETS: Record<string, SimulatedWeatherCondition
     rainfall_mm_hr: 68,
     visibility_km: 1.8,
     risk_level: 'Extreme',
-    advisory: 'Severe gale winds >110 km/h along coastal highways. High risk of downed power lines and tidal inundation.',
+    advisory:
+      'Severe gale winds >110 km/h along coastal highways. High risk of downed power lines and tidal inundation.',
     is_simulated: true,
   },
   Flood: {
@@ -18,7 +23,8 @@ export const SIMULATED_WEATHER_PRESETS: Record<string, SimulatedWeatherCondition
     rainfall_mm_hr: 54,
     visibility_km: 3.2,
     risk_level: 'Severe',
-    advisory: 'Sustained heavy rainfall raising river gauge levels. Low-lying bridges and feeder roads subject to flash flooding.',
+    advisory:
+      'Sustained heavy rainfall raising river gauge levels. Low-lying bridges and feeder roads subject to flash flooding.',
     is_simulated: true,
   },
   Earthquake: {
@@ -28,7 +34,8 @@ export const SIMULATED_WEATHER_PRESETS: Record<string, SimulatedWeatherCondition
     rainfall_mm_hr: 4,
     visibility_km: 8.5,
     risk_level: 'Elevated',
-    advisory: 'Atmospheric conditions stable, but seismic aftershocks require bridge structural caution on heavy haulage.',
+    advisory:
+      'Atmospheric conditions stable, but seismic aftershocks require bridge structural caution on heavy haulage.',
     is_simulated: true,
   },
   Landslide: {
@@ -38,7 +45,8 @@ export const SIMULATED_WEATHER_PRESETS: Record<string, SimulatedWeatherCondition
     rainfall_mm_hr: 38,
     visibility_km: 2.1,
     risk_level: 'Severe',
-    advisory: 'Hillside saturation increases debris flow probability along mountain passes.',
+    advisory:
+      'Hillside saturation increases debris flow probability along mountain passes.',
     is_simulated: true,
   },
   Heatwave: {
@@ -48,7 +56,8 @@ export const SIMULATED_WEATHER_PRESETS: Record<string, SimulatedWeatherCondition
     rainfall_mm_hr: 0,
     visibility_km: 10,
     risk_level: 'Elevated',
-    advisory: 'Cold-chain medicines require refrigerated transport and extra hydration stocks.',
+    advisory:
+      'Cold-chain medicines require refrigerated transport and extra hydration stocks.',
     is_simulated: true,
   },
   Wildfire: {
@@ -73,9 +82,216 @@ export const SIMULATED_WEATHER_PRESETS: Record<string, SimulatedWeatherCondition
   },
 };
 
+export const HISTORICAL_DISASTERS: HistoricalDisasterRecord[] = [
+  {
+    id: 'hist-2019-fani',
+    year: 2019,
+    month: 'May',
+    event_name: 'Cyclone Fani',
+    type: 'Cyclone',
+    region: 'Puri, Khordha, Cuttack, Kendrapara & Jagatsinghpur (14 districts)',
+    affected_districts: 14,
+    affected_population: 1650000,
+    evacuated_count: 1200000,
+    peak_wind_kmh: 215,
+    rainfall_mm_24h: 185,
+    shelters_activated: 4000,
+    relief_teams_deployed: 280,
+    ration_kits_distributed: 420000,
+    water_liters_supplied: 3600000,
+    medical_camps: 310,
+    corridors_disrupted:
+      'NH-316 Bhubaneswar–Puri blocked by downed high-voltage towers & fallen trees for 36+ hours.',
+    operational_lesson:
+      'Pre-stage dry rations, solar backup lanterns, and pole-clearance cranes inland at Khordha before landfall.',
+    source_note: 'OSDMA / ReliefWeb / PreventionWeb (2019 Post-Disaster Assessment)',
+  },
+  {
+    id: 'hist-2020-amphan',
+    year: 2020,
+    month: 'May',
+    event_name: 'Super Cyclone Amphan (Odisha Outer Core)',
+    type: 'Cyclone',
+    region: 'Balasore, Bhadrak, Kendrapara & Mayurbhanj (Northern Coast)',
+    affected_districts: 10,
+    affected_population: 4400000,
+    evacuated_count: 200000,
+    peak_wind_kmh: 240,
+    rainfall_mm_24h: 162,
+    shelters_activated: 1704,
+    relief_teams_deployed: 220,
+    ration_kits_distributed: 310000,
+    water_liters_supplied: 2400000,
+    medical_camps: 245,
+    corridors_disrupted:
+      'NH-16 Balasore–Bhadrak feeder roads & coastal power corridors severed across 9,800 villages.',
+    operational_lesson:
+      'Parallel shelter zoning and separate medical-isolation kits needed when public health protocols overlap cyclone response.',
+    source_note: 'SRC Odisha / Wikipedia / OSDMA SitRep (May 2020)',
+  },
+  {
+    id: 'hist-2021-yaas',
+    year: 2021,
+    month: 'May',
+    event_name: 'Cyclone Yaas & Tidal Surge',
+    type: 'Cyclone',
+    region: 'Balasore, Bhadrak, Dhamra, Kendrapara & Jagatsinghpur',
+    affected_districts: 11,
+    affected_population: 6000000,
+    evacuated_count: 710000,
+    peak_wind_kmh: 155,
+    rainfall_mm_24h: 210,
+    shelters_activated: 2850,
+    relief_teams_deployed: 315,
+    ration_kits_distributed: 525000,
+    water_liters_supplied: 4800000,
+    medical_camps: 360,
+    corridors_disrupted:
+      'Saline embankment breaches flooded 11,000+ villages; conventional trucks blocked requiring amphibious craft.',
+    operational_lesson:
+      'High-tide surge contaminates groundwater; prioritize 20L drinking water jerrycans, chlorine tablets, and amphibious boats.',
+    source_note: 'Down To Earth / OSDMA / NDRF Deployment Archive (May 2021)',
+  },
+  {
+    id: 'hist-2022-mahanadi-floods',
+    year: 2022,
+    month: 'August',
+    event_name: 'Mahanadi & Subarnarekha Basin Monsoon Floods',
+    type: 'Flood',
+    region: 'Cuttack, Puri, Kendrapara, Balasore & Subarnarekha Delta',
+    affected_districts: 18,
+    affected_population: 1450000,
+    evacuated_count: 265000,
+    peak_wind_kmh: 46,
+    rainfall_mm_24h: 175,
+    shelters_activated: 1420,
+    relief_teams_deployed: 195,
+    ration_kits_distributed: 280000,
+    water_liters_supplied: 2950000,
+    medical_camps: 270,
+    corridors_disrupted:
+      'Cuttack–Kendrapara canal roads and Subarnarekha low-level bridges submerged for 5 days.',
+    operational_lesson:
+      'Monitor upstream Chhattisgarh/Jharkhand dam discharge 24h early to stage riverine boats and mobile medical units.',
+    source_note: 'SRC Odisha / FloodList / DD News (Aug 2022)',
+  },
+  {
+    id: 'hist-2023-heatwave',
+    year: 2023,
+    month: 'June',
+    event_name: 'Western & Interior Odisha Extreme Heatwave',
+    type: 'Heatwave',
+    region: 'Jharsuguda, Sambalpur, Sundargarh, Balangir & Boudh',
+    affected_districts: 14,
+    affected_population: 890000,
+    evacuated_count: 0,
+    peak_wind_kmh: 22,
+    rainfall_mm_24h: 0,
+    shelters_activated: 640,
+    relief_teams_deployed: 120,
+    ration_kits_distributed: 65000,
+    water_liters_supplied: 4100000,
+    medical_camps: 490,
+    corridors_disrupted:
+      'Midday asphalt softening & peak heat advisories halted non-refrigerated day convoys (11:00–16:00 IST).',
+    operational_lesson:
+      'Shift heat-sensitive ORS, IV fluids, and vaccines strictly via refrigerated trucks during night/early-morning windows.',
+    source_note: 'OSDMA Heat Action Plan & DHH Health Bulletin (2023)',
+  },
+  {
+    id: 'hist-2023-landslide',
+    year: 2023,
+    month: 'July',
+    event_name: 'Eastern Ghats Depression Landslides & Cutoffs',
+    type: 'Landslide',
+    region: 'Rayagada, Gajapati & Ganjam Hill Blocks',
+    affected_districts: 6,
+    affected_population: 215000,
+    evacuated_count: 34000,
+    peak_wind_kmh: 55,
+    rainfall_mm_24h: 192,
+    shelters_activated: 210,
+    relief_teams_deployed: 88,
+    ration_kits_distributed: 58000,
+    water_liters_supplied: 620000,
+    medical_camps: 95,
+    corridors_disrupted:
+      'SH-4 & Rayagada–Gajapati ghat passes blocked by rockfall and saturated slope slips.',
+    operational_lesson:
+      'When single-lane hill passes collapse, split bulk cargo into 4x4 vans and reserve helicopter drops for medical kits.',
+    source_note: 'OSDMA / ODRAF Monsoon Clearance Log (2023)',
+  },
+  {
+    id: 'hist-2024-dana',
+    year: 2024,
+    month: 'October',
+    event_name: 'Cyclone Dana Zero-Casualty Operation',
+    type: 'Cyclone',
+    region: 'Bhitarkanika, Dhamra, Bhadrak, Kendrapara, Balasore & Mayurbhanj',
+    affected_districts: 11,
+    affected_population: 1250000,
+    evacuated_count: 580000,
+    peak_wind_kmh: 120,
+    rainfall_mm_24h: 158,
+    shelters_activated: 6000,
+    relief_teams_deployed: 388,
+    ration_kits_distributed: 340000,
+    water_liters_supplied: 3100000,
+    medical_camps: 410,
+    corridors_disrupted:
+      'Chandbali–Rajkanika coastal arteries obstructed by uprooted trees and 150mm+ inundation.',
+    operational_lesson:
+      'Deploying 388+ specialized teams and activating 6,000 solar-equipped shelters 24h pre-landfall achieved zero-casualty evacuation.',
+    source_note: 'IMD / UNICEF / ActionAid India / OSDMA (Oct 2024)',
+  },
+];
+
+export interface AiPromptTemplate {
+  id: string;
+  title: string;
+  purpose: string;
+  prompt: string;
+}
+
+export const AI_PROMPT_TEMPLATES: AiPromptTemplate[] = [
+  {
+    id: 'multi-year-surge-forecast',
+    title: 'Past-Years Google Search + 72h Demand & Stockout Forecast',
+    purpose:
+      'Searches Google for 2019–2025 regional disaster response records and predicts 72-hour relief demand, deficits, and shelter surge.',
+    prompt: `Search Google for real disaster records from 2019 to 2025 in Odisha and coastal eastern India (including Cyclone Fani 2019, Amphan 2020, Yaas 2021, Mahanadi Floods 2022, Heatwaves 2023-2024, and Cyclone Dana 2024) as well as current seasonal IMD / NDMA / OSDMA weather and flood advisories.
+
+Compare those past-year disaster consumption benchmarks (evacuation ratios, drinking water liters/person/day, dry ration packs, ORS/medical kits, blankets, solar lanterns/pumps, and highway disruption timelines) against Relief Flow's current active emergencies, warehouse inventory, fleet availability, and blocked road reports.
+
+Predict for the next 72 hours:
+1. Expected escalation in affected population and shelter occupancy.
+2. Exact forecasted demand across all 6 essential resource categories vs current stock (highlighting critical shortages).
+3. Likely road corridor bottlenecks and which staging hubs and vehicle types (Heavy Truck, 4x4, Refrigerated Truck, Amphibious Craft, Helicopter) should be pre-positioned immediately.`,
+  },
+  {
+    id: 'cyclone-flood-corridor-risk',
+    title: 'Cyclone & Flood Corridor Vulnerability Forecast',
+    purpose:
+      'Grounds coastal highway and river-basin disruption patterns from historical storms to forecast delivery delays and detours.',
+    prompt: `Use Google Search to retrieve historical highway flooding, tidal surge, and embankment breach patterns in coastal Odisha (NH-316 Puri–Bhubaneswar, NH-16 Balasore–Bhadrak, Cuttack–Kendrapara canal road, and Rayagada Eastern Ghats passes) during past severe cyclones and monsoon floods (2019–2025), plus any recent weather warnings.
+
+Based on past-year recovery times and Relief Flow's active road hazard reports, predict which supply corridors face the highest closure risk over the next 48–72 hours, recommend alternative inland staging hubs, and estimate safe vehicle dispatch windows.`,
+  },
+  {
+    id: 'medical-coldchain-heatwave',
+    title: 'Medical, Water Contamination & Heatwave Surge Prediction',
+    purpose:
+      'Estimates post-flood waterborne outbreak risk and heatwave ORS/IV cold-chain demand from historical health bulletins.',
+    prompt: `Search Google for past-year OSDMA Heat Action Plan data, post-flood waterborne illness spikes, and medical camp supply consumption (ORS packets, chlorine/water purification tablets, IV fluids, antibiotics, trauma kits) across Odisha districts from 2020 to 2025.
+
+Using Relief Flow's active emergency populations and current medical/water stock levels, predict 72-hour medical & clean-water demand per zone, flag immediate replenishment quantities, and specify where refrigerated trucks or rapid 4x4 medical units must be dispatched first.`,
+  },
+];
+
 export function createInitialSeedData(): AppDatabaseState {
   const now = new Date('2026-12-09T14:30:00.000Z').toISOString();
   const earlier = new Date('2026-12-09T10:15:00.000Z').toISOString();
+  const dayAgo = new Date('2026-12-08T16:40:00.000Z').toISOString();
 
   const emergencies = [
     {
@@ -88,7 +304,8 @@ export function createInitialSeedData(): AppDatabaseState {
       severity: 'Critical' as const,
       affected_population: 18500,
       status: 'Active' as const,
-      weather_summary: 'Simulated: 112 km/h cyclonic winds, 68 mm/hr rain, coastal surge alert.',
+      weather_summary:
+        'Simulated: 112 km/h cyclonic winds, 68 mm/hr rain, 1.8m coastal surge alert across 14 shelter clusters.',
       created_by: null,
       created_at: earlier,
       updated_at: now,
@@ -103,10 +320,59 @@ export function createInitialSeedData(): AppDatabaseState {
       severity: 'High' as const,
       affected_population: 9200,
       status: 'Active' as const,
-      weather_summary: 'Simulated: 54 mm/hr monsoon rainfall, rising tributary embankments.',
+      weather_summary:
+        'Simulated: 54 mm/hr monsoon rainfall, Baitarani–Brahmani tributary embankments near danger mark.',
       created_by: null,
       created_at: earlier,
       updated_at: now,
+    },
+    {
+      id: '22222222-2222-4222-8222-222222222203',
+      title: 'Balasore–Dhamra Tidal Inundation',
+      type: 'Flood' as const,
+      location_name: 'Balasore Coastal Belt, Odisha',
+      latitude: 21.4934,
+      longitude: 86.9135,
+      severity: 'High' as const,
+      affected_population: 11400,
+      status: 'Active' as const,
+      weather_summary:
+        'Simulated: 48 mm/hr rainfall + Subarnarekha tidal backflow cutting off 18 coastal panchayats.',
+      created_by: null,
+      created_at: dayAgo,
+      updated_at: now,
+    },
+    {
+      id: '22222222-2222-4222-8222-222222222204',
+      title: 'Rayagada Eastern Ghats Landslide Cutoff',
+      type: 'Landslide' as const,
+      location_name: 'Rayagada Hill Corridor, Odisha',
+      latitude: 19.1712,
+      longitude: 83.4163,
+      severity: 'Medium' as const,
+      affected_population: 3400,
+      status: 'Monitoring' as const,
+      weather_summary:
+        'Simulated: 38 mm/hr persistent hill rain, saturated slopes blocking two arterial ghat passes.',
+      created_by: null,
+      created_at: dayAgo,
+      updated_at: earlier,
+    },
+    {
+      id: '22222222-2222-4222-8222-222222222205',
+      title: 'Jharsuguda Western Plateau Heatwave Alert',
+      type: 'Heatwave' as const,
+      location_name: 'Jharsuguda Industrial Belt, Odisha',
+      latitude: 21.8554,
+      longitude: 84.0062,
+      severity: 'Medium' as const,
+      affected_population: 5800,
+      status: 'Monitoring' as const,
+      weather_summary:
+        'Simulated: 45°C peak heat index; ORS, IV fluid & cold-chain medical support prioritized.',
+      created_by: null,
+      created_at: dayAgo,
+      updated_at: earlier,
     },
   ];
 
@@ -147,18 +413,52 @@ export function createInitialSeedData(): AppDatabaseState {
       status: 'Operational' as const,
       created_at: earlier,
     },
+    {
+      id: '33333333-3333-4333-8333-333333333304',
+      name: 'Balasore Northern Staging Warehouse',
+      contact_person: 'Ananya Das',
+      phone: '+91-678-555-0164',
+      location_name: 'Balasore NH-16 Freight Terminal',
+      latitude: 21.503,
+      longitude: 86.921,
+      is_warehouse: true,
+      status: 'Operational' as const,
+      created_at: dayAgo,
+    },
+    {
+      id: '33333333-3333-4333-8333-333333333305',
+      name: 'Sambalpur Western Medical & Cold Store',
+      contact_person: 'Prakash Mishra',
+      phone: '+91-663-555-0131',
+      location_name: 'Sambalpur Ring Road Hub',
+      latitude: 21.4669,
+      longitude: 83.9812,
+      is_warehouse: true,
+      status: 'Limited' as const,
+      created_at: dayAgo,
+    },
   ];
 
-  // 6 inventory records covering all 6 essential categories
+  // 12 detailed inventory records covering all 6 essential categories
   const resources = [
     {
       id: '44444444-4444-4444-8444-444444444401',
       supplier_id: suppliers[0].id,
       category: 'Food' as const,
-      name: 'High-Energy Dry Ration Kits',
+      name: 'High-Energy Dry Ration Kits (7-Day Family)',
       quantity: 3200,
       unit: 'packs',
       reorder_threshold: 800,
+      updated_at: now,
+    },
+    {
+      id: '44444444-4444-4444-8444-444444444407',
+      supplier_id: suppliers[3].id,
+      category: 'Food' as const,
+      name: 'Ready-to-Eat Meal & Infant Nutrition Pouches',
+      quantity: 1650,
+      unit: 'packs',
+      reorder_threshold: 500,
       updated_at: now,
     },
     {
@@ -172,13 +472,33 @@ export function createInitialSeedData(): AppDatabaseState {
       updated_at: now,
     },
     {
+      id: '44444444-4444-4444-8444-444444444408',
+      supplier_id: suppliers[3].id,
+      category: 'Drinking water' as const,
+      name: 'Chlorine Water Purification Tablet Strips',
+      quantity: 320,
+      unit: 'strips',
+      reorder_threshold: 450, // Shortage alert!
+      updated_at: now,
+    },
+    {
       id: '44444444-4444-4444-8444-444444444403',
       supplier_id: suppliers[1].id,
       category: 'Medicines' as const,
-      name: 'Essential Antibiotics & ORS Packs',
+      name: 'Essential Antibiotics & ORS Rehydration Packs',
       quantity: 190,
       unit: 'boxes',
-      reorder_threshold: 250, // Deliberate shortage alert!
+      reorder_threshold: 250, // Shortage alert!
+      updated_at: now,
+    },
+    {
+      id: '44444444-4444-4444-8444-444444444409',
+      supplier_id: suppliers[4].id,
+      category: 'Medicines' as const,
+      name: 'IV Fluids & Heatstroke Cold-Chain Vials',
+      quantity: 410,
+      unit: 'boxes',
+      reorder_threshold: 180,
       updated_at: now,
     },
     {
@@ -192,6 +512,16 @@ export function createInitialSeedData(): AppDatabaseState {
       updated_at: now,
     },
     {
+      id: '44444444-4444-4444-8444-444444444410',
+      supplier_id: suppliers[2].id,
+      category: 'First-aid kits' as const,
+      name: 'Maternity & Field Triage Kits',
+      quantity: 280,
+      unit: 'kits',
+      reorder_threshold: 100,
+      updated_at: now,
+    },
+    {
       id: '44444444-4444-4444-8444-444444444405',
       supplier_id: suppliers[2].id,
       category: 'Blankets' as const,
@@ -202,13 +532,33 @@ export function createInitialSeedData(): AppDatabaseState {
       updated_at: now,
     },
     {
+      id: '44444444-4444-4444-8444-444444444411',
+      supplier_id: suppliers[3].id,
+      category: 'Blankets' as const,
+      name: 'Heavy-Duty Waterproof Shelter Tarpaulins',
+      quantity: 950,
+      unit: 'sheets',
+      reorder_threshold: 300,
+      updated_at: now,
+    },
+    {
       id: '44444444-4444-4444-8444-444444444406',
       supplier_id: suppliers[0].id,
       category: 'Emergency equipment' as const,
-      name: 'Solar Lanterns & Portable Pumps',
+      name: 'Solar Lanterns & Portable Dewatering Pumps',
       quantity: 110,
       unit: 'units',
-      reorder_threshold: 120, // Deliberate shortage alert!
+      reorder_threshold: 120, // Shortage alert!
+      updated_at: now,
+    },
+    {
+      id: '44444444-4444-4444-8444-444444444412',
+      supplier_id: suppliers[1].id,
+      category: 'Emergency equipment' as const,
+      name: 'Portable 5kVA Generators & VHF Field Radios',
+      quantity: 85,
+      unit: 'sets',
+      reorder_threshold: 40,
       updated_at: now,
     },
   ];
@@ -253,6 +603,45 @@ export function createInitialSeedData(): AppDatabaseState {
       assigned_order_id: null,
       updated_at: now,
     },
+    {
+      id: '55555555-5555-4555-8555-555555555504',
+      registration_number: 'OD-15-RF-512',
+      name: 'Cold-Chain Medical Carrier 02',
+      type: 'Refrigerated Truck' as const,
+      capacity_units: 1400,
+      status: 'Available' as const,
+      current_location_name: 'Sambalpur Western Medical & Cold Store',
+      latitude: 21.4669,
+      longitude: 83.9812,
+      assigned_order_id: null,
+      updated_at: now,
+    },
+    {
+      id: '55555555-5555-4555-8555-555555555505',
+      registration_number: 'OD-01-RF-309',
+      name: 'Northern Basin Heavy Carrier',
+      type: 'Heavy Truck' as const,
+      capacity_units: 2200,
+      status: 'Assigned' as const,
+      current_location_name: 'Balasore Northern Staging Warehouse',
+      latitude: 21.503,
+      longitude: 86.921,
+      assigned_order_id: '66666666-6666-4666-8666-666666666603',
+      updated_at: now,
+    },
+    {
+      id: '55555555-5555-4555-8555-555555555506',
+      registration_number: 'VT-OSDMA-04',
+      name: 'Garuda Relief Chopper 04',
+      type: 'Rescue Helicopter' as const,
+      capacity_units: 650,
+      status: 'Available' as const,
+      current_location_name: 'Bhubaneswar Airfield Helipad',
+      latitude: 20.2444,
+      longitude: 85.8178,
+      assigned_order_id: null,
+      updated_at: now,
+    },
   ];
 
   const relief_orders = [
@@ -294,6 +683,44 @@ export function createInitialSeedData(): AppDatabaseState {
       created_at: earlier,
       updated_at: now,
     },
+    {
+      id: '66666666-6666-4666-8666-666666666603',
+      order_code: 'RLF-2026-103',
+      emergency_id: emergencies[2].id,
+      destination_name: 'Balasore Coastal Relief Zone #3',
+      destination_lat: 21.4934,
+      destination_lng: 86.9135,
+      priority: 'High' as const,
+      supplier_id: suppliers[3].id,
+      vehicle_id: vehicles[4].id,
+      status: 'Approved' as const,
+      ai_plan_summary:
+        'Approved high-priority food & tarpaulin staging from Balasore NH-16 Freight Terminal for tidal inundation shelters.',
+      approved_by: null,
+      approved_at: earlier,
+      created_by: null,
+      created_at: dayAgo,
+      updated_at: earlier,
+    },
+    {
+      id: '66666666-6666-4666-8666-666666666604',
+      order_code: 'RLF-2026-104',
+      emergency_id: emergencies[4].id,
+      destination_name: 'Jharsuguda District Heatwave Ward',
+      destination_lat: 21.8554,
+      destination_lng: 84.0062,
+      priority: 'Medium' as const,
+      supplier_id: suppliers[4].id,
+      vehicle_id: vehicles[3].id,
+      status: 'Delivered' as const,
+      ai_plan_summary:
+        'Completed refrigerated delivery of IV fluids & ORS heatwave packs from Sambalpur Cold Store.',
+      approved_by: null,
+      approved_at: dayAgo,
+      created_by: null,
+      created_at: dayAgo,
+      updated_at: earlier,
+    },
   ];
 
   const order_items = [
@@ -302,14 +729,14 @@ export function createInitialSeedData(): AppDatabaseState {
       order_id: relief_orders[0].id,
       resource_id: resources[0].id,
       resource_category: 'Food' as const,
-      resource_name: 'High-Energy Dry Ration Kits',
+      resource_name: 'High-Energy Dry Ration Kits (7-Day Family)',
       quantity: 900,
       unit: 'packs',
     },
     {
       id: '77777777-7777-4777-8777-777777777702',
       order_id: relief_orders[0].id,
-      resource_id: resources[1].id,
+      resource_id: resources[2].id,
       resource_category: 'Drinking water' as const,
       resource_name: 'Purified Drinking Water Jerrycans (20L)',
       quantity: 600,
@@ -318,8 +745,8 @@ export function createInitialSeedData(): AppDatabaseState {
     {
       id: '77777777-7777-4777-8777-777777777703',
       order_id: relief_orders[1].id,
+      resource_id: resources[6].id,
       resource_category: 'First-aid kits' as const,
-      resource_id: resources[3].id,
       resource_name: 'Trauma & Emergency First-Aid Kits',
       quantity: 150,
       unit: 'kits',
@@ -327,13 +754,41 @@ export function createInitialSeedData(): AppDatabaseState {
     {
       id: '77777777-7777-4777-8777-777777777704',
       order_id: relief_orders[1].id,
-      resource_id: resources[2].id,
+      resource_id: resources[4].id,
       resource_category: 'Medicines' as const,
-      resource_name: 'Essential Antibiotics & ORS Packs',
+      resource_name: 'Essential Antibiotics & ORS Rehydration Packs',
       quantity: 80,
       unit: 'boxes',
     },
-  ];
+    {
+      id: '77777777-7777-4777-8777-777777777705',
+      order_id: relief_orders[2].id,
+      resource_id: resources[1].id,
+      resource_category: 'Food' as const,
+      resource_name: 'Ready-to-Eat Meal & Infant Nutrition Pouches',
+      quantity: 450,
+      unit: 'packs',
+    },
+    {
+      id: '77777777-7777-4777-8777-777777777706',
+      order_id: relief_orders[2].id,
+      resource_id: resources[9].id,
+      resource_category: 'Blankets' as const,
+      resource_name: 'Heavy-Duty Waterproof Shelter Tarpaulins',
+      quantity: 300,
+      unit: 'sheets',
+    },
+    {
+      id: '77777777-7777-4777-8777-777777777707',
+      order_id: relief_orders[3].id,
+      resource_id: resources[5].id,
+      resource_category: 'Medicines' as const,
+      name: 'IV Fluids & Heatstroke Cold-Chain Vials',
+      resource_name: 'IV Fluids & Heatstroke Cold-Chain Vials',
+      quantity: 120,
+      unit: 'boxes',
+    },
+  ].map(({ name: _unused, ...rest }) => rest);
 
   const deliveries = [
     {
@@ -348,13 +803,25 @@ export function createInitialSeedData(): AppDatabaseState {
       completed_at: null,
       updated_at: now,
     },
+    {
+      id: '88888888-8888-4888-8888-888888888802',
+      order_id: relief_orders[3].id,
+      vehicle_id: vehicles[3].id,
+      route_label: 'Sambalpur–Jharsuguda SH-10 Cold-Chain Express',
+      estimated_distance_km: 52.1,
+      progress_pct: 100,
+      route_warning: null,
+      started_at: dayAgo,
+      completed_at: earlier,
+      updated_at: earlier,
+    },
   ];
 
   const road_reports = [
     {
       id: '99999999-9999-4999-8999-999999999901',
       road_name: 'NH-316 Pipli–Puri Highway',
-      description: 'Simulated: Tidal flooding & downed poles (4 km)',
+      description: 'Simulated: Tidal flooding & downed utility poles (4 km)',
       severity: 'Blocked' as const,
       latitude: 20.045,
       longitude: 85.832,
@@ -374,6 +841,30 @@ export function createInitialSeedData(): AppDatabaseState {
       is_active: true,
       reported_by: null,
       created_at: earlier,
+    },
+    {
+      id: '99999999-9999-4999-8999-999999999903',
+      road_name: 'Dhamra–Chandbali Coastal Link',
+      description: 'Simulated: Embankment overflow (2.5 ft water); amphibious craft advised',
+      severity: 'Blocked' as const,
+      latitude: 20.792,
+      longitude: 86.742,
+      radius_km: 5.0,
+      is_active: true,
+      reported_by: null,
+      created_at: dayAgo,
+    },
+    {
+      id: '99999999-9999-4999-8999-999999999904',
+      road_name: 'Rayagada–Gajapati Ghat Pass (SH-4)',
+      description: 'Simulated: Single-lane debris clearance in progress · 20 km/h crawl',
+      severity: 'Slow' as const,
+      latitude: 19.185,
+      longitude: 83.621,
+      radius_km: 3.5,
+      is_active: true,
+      reported_by: null,
+      created_at: dayAgo,
     },
   ];
 
@@ -398,8 +889,8 @@ export function createInitialSeedData(): AppDatabaseState {
       current_task: 'Warehouse stock match',
       execution_status: 'Warning' as const,
       recommendation:
-        'Source: Bhubaneswar Hub (54 km) · 1.30x demand · Shortages: Medicines, Emergency equipment',
-      payload: { supplierId: suppliers[0].id, shortageCount: 2 },
+        'Source: Bhubaneswar Hub (54 km) · 1.30x demand · Shortages: Chlorine Tablets, Medicines, Solar Lanterns',
+      payload: { supplierId: suppliers[0].id, shortageCount: 3 },
       executed_at: now,
     },
     {
@@ -410,7 +901,7 @@ export function createInitialSeedData(): AppDatabaseState {
       current_task: 'Corridor hazard check',
       execution_status: 'Completed' as const,
       recommendation:
-        'Western Inland Bypass · 64.8 km · ~2.1 hrs · 1 flagged. Estimated route recommendation only — not a verified safe route.',
+        'Western Inland Bypass · 64.8 km · ~2.1 hrs · 1 corridor flagged. Estimated route recommendation only — not a verified safe route.',
       payload: { recommendedLabel: 'Western Inland Bypass', blockedCount: 1 },
       executed_at: now,
     },
@@ -443,10 +934,11 @@ export function createInitialSeedData(): AppDatabaseState {
       id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb02',
       category: 'shortage' as const,
       severity: 'warning' as const,
-      title: 'Inventory Shortage',
-      message: 'Medicines (190/250) · Emergency equipment (110/120)',
+      title: 'Inventory Shortages (3 Items)',
+      message:
+        'Medicines (190/250) · Chlorine Tablets (320/450) · Solar Lanterns (110/120)',
       is_read: false,
-      related_entity_id: resources[2].id,
+      related_entity_id: resources[4].id,
       created_at: now,
     },
     {
@@ -467,6 +959,16 @@ export function createInitialSeedData(): AppDatabaseState {
       message: 'Delta Rapid Response 4x4 · 62% to Kendrapara',
       is_read: true,
       related_entity_id: relief_orders[1].id,
+      created_at: earlier,
+    },
+    {
+      id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb05',
+      category: 'delivery' as const,
+      severity: 'success' as const,
+      title: 'Delivery Completed: RLF-2026-104',
+      message: 'Cold-Chain Medical Carrier 02 delivered IV fluids & ORS to Jharsuguda',
+      is_read: true,
+      related_entity_id: relief_orders[3].id,
       created_at: earlier,
     },
   ];

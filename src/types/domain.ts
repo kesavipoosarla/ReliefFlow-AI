@@ -245,6 +245,65 @@ export interface WorkflowResult {
   notifications: AppNotification[];
 }
 
+export interface HistoricalDisasterRecord {
+  id: string;
+  year: number;
+  month: string;
+  event_name: string;
+  type: EmergencyType;
+  region: string;
+  affected_districts: number;
+  affected_population: number;
+  evacuated_count: number;
+  peak_wind_kmh: number | null;
+  rainfall_mm_24h: number | null;
+  shelters_activated: number;
+  relief_teams_deployed: number;
+  ration_kits_distributed: number;
+  water_liters_supplied: number;
+  medical_camps: number;
+  corridors_disrupted: string;
+  operational_lesson: string;
+  source_note: string;
+}
+
+export interface AiGroundSource {
+  title: string;
+  uri: string;
+}
+
+export interface AiForecastSupplyItem {
+  category: ResourceCategory;
+  predicted_72h_demand: number;
+  unit: string;
+  current_stock: number;
+  gap_or_surplus: number;
+  priority: SeverityLevel;
+  rationale: string;
+}
+
+export interface AiForecastPrediction {
+  headline: string;
+  forecast_horizon: string;
+  risk_outlook: 'Low' | 'Moderate' | 'High' | 'Extreme';
+  confidence_level: 'Low' | 'Medium' | 'High';
+  projected_affected_population: number;
+  projected_shelter_demand: number;
+  historical_analog_summary: string;
+  supply_demand_forecast: AiForecastSupplyItem[];
+  corridor_and_fleet_recommendations: string[];
+  recommended_staging_hubs: string[];
+  raw_analysis_markdown: string;
+}
+
+export interface AiPredictResponse {
+  prediction: AiForecastPrediction;
+  sources: AiGroundSource[];
+  search_queries: string[];
+  model: string;
+  generated_at: string;
+}
+
 export interface AppDatabaseState {
   profiles: Profile[];
   emergencies: Emergency[];

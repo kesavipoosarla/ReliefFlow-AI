@@ -25,7 +25,7 @@ import type {
   WorkflowResult,
 } from '../types/domain';
 
-const LOCAL_DB_KEY = 'reliefflow_local_db_v1';
+const LOCAL_DB_KEY = 'reliefflow_local_db_v2';
 const LOCAL_AUTH_KEY = 'reliefflow_local_session_v1';
 const LOCAL_USERS_KEY = 'reliefflow_local_users_v1';
 

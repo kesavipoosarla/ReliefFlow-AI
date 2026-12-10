@@ -5,8 +5,13 @@ import type {
   AgentLog,
   Emergency,
   Profile,
+  Resource,
+  RoadReport,
+  Supplier,
+  Vehicle,
   WorkflowResult,
 } from '../types/domain';
+import { AiForecastPanel } from './AiForecastPanel';
 import {
   formatShortTime,
   SemanticStatus,
@@ -16,6 +21,10 @@ import {
 
 interface AgentsPageProps {
   emergencies: Emergency[];
+  resources: Resource[];
+  suppliers: Supplier[];
+  vehicles: Vehicle[];
+  roadReports: RoadReport[];
   agentLogs: AgentLog[];
   currentUser: Profile;
   onRefresh: () => Promise<void>;
@@ -51,6 +60,10 @@ const AGENT_ORDER: Array<{
 
 export function AgentsPage({
   emergencies,
+  resources,
+  suppliers,
+  vehicles,
+  roadReports,
   agentLogs,
   currentUser,
   onRefresh,
@@ -87,7 +100,16 @@ export function AgentsPage({
 
   return (
     <div className="space-y-6">
-      <SimulatedBanner text="Deterministic TypeScript Rule Engine · Simulated weather telemetry · Zero external LLM APIs" />
+      <SimulatedBanner text="Hybrid Intelligence: Server-side Gemini + Google Search predictive forecasting paired with our deterministic 4-Agent dispatch pipeline." />
+
+      {/* Google-Grounded AI Forecast & Prompt Studio */}
+      <AiForecastPanel
+        emergencies={emergencies}
+        resources={resources}
+        suppliers={suppliers}
+        vehicles={vehicles}
+        roadReports={roadReports}
+      />
 
       {/* Trigger Pipeline Control */}
       <section className="bg-white border border-slate-200 rounded p-5">

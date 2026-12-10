@@ -145,7 +145,7 @@ export default function App() {
   if (!authChecked) {
     return (
       <div className="min-h-screen bg-[#0B1528] flex items-center justify-center text-white text-sm">
-        Loading ReliefFlow AI...
+        Loading Relief Flow...
       </div>
     );
   }
@@ -187,7 +187,7 @@ export default function App() {
                 <ShieldAlert className="w-4 h-4" aria-hidden="true" />
               </div>
               <span className="font-display text-base font-bold text-white whitespace-nowrap">
-                ReliefFlow AI
+                Relief Flow
               </span>
             </div>
             <button
@@ -497,6 +497,10 @@ export default function App() {
           ) : (
             <AgentsPage
               emergencies={db.emergencies}
+              resources={db.resources}
+              suppliers={db.suppliers}
+              vehicles={db.vehicles}
+              roadReports={db.road_reports}
               agentLogs={db.agent_logs}
               currentUser={user}
               onRefresh={refreshData}

@@ -64,7 +64,7 @@ export function AuthPage({ onAuthenticated, connectionError }: AuthPageProps) {
               <ShieldAlert className="w-5 h-5" aria-hidden="true" />
             </div>
             <span className="font-display text-xl font-bold tracking-tight">
-              ReliefFlow AI
+              Relief Flow
             </span>
           </div>
 
@@ -147,7 +147,7 @@ export function AuthPage({ onAuthenticated, connectionError }: AuthPageProps) {
           </h2>
           <p className="mt-1 text-xs text-slate-500">
             {mode === 'login'
-              ? 'Access ReliefFlow AI command workspace'
+              ? 'Access Relief Flow command workspace'
               : 'Register as Administrator or Relief Coordinator'}
           </p>
 

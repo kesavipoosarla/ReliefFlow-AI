@@ -1,6 +1,6 @@
-# ReliefFlow AI – Intelligent Emergency Response & Supply Chain Coordination Platform
+# Relief Flow – Intelligent Emergency Response & Supply Chain Coordination Platform
 
-ReliefFlow AI coordinates disaster relief operations across emergencies, essential supplies, suppliers, vehicles, routes, and four collaborating deterministic TypeScript AI agents.
+Relief Flow coordinates disaster relief operations across emergencies, essential supplies, suppliers, vehicles, routes, and four collaborating deterministic TypeScript AI agents.
 
 ## Architecture & Tech Stack
 - **Frontend**: React + TypeScript + Tailwind CSS (Vite)
