@@ -1,0 +1,6 @@
+{
+  "name": "ReliefFlow AI",
+  "description": "Intelligent Emergency Response & Supply Chain Coordination Platform for disaster relief operations, resource allocation, route planning, and deterministic multi-agent coordination.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
