@@ -9,6 +9,13 @@ import type {
   Vehicle,
 } from '../types/domain';
 
+export interface MapLayerVisibility {
+  emergencies?: boolean;
+  suppliers?: boolean;
+  vehicles?: boolean;
+  roadReports?: boolean;
+}
+
 interface LeafletMapProps {
   emergencies: Emergency[];
   suppliers?: Supplier[];
@@ -16,6 +23,7 @@ interface LeafletMapProps {
   orders?: ReliefOrder[];
   roadReports?: RoadReport[];
   routes?: RouteCandidate[];
+  visibleLayers?: MapLayerVisibility;
   heightClass?: string;
   onMapClick?: (lat: number, lng: number) => void;
 }
@@ -27,6 +35,7 @@ export function LeafletMap({
   orders = [],
   roadReports = [],
   routes = [],
+  visibleLayers,
   heightClass = 'h-96',
   onMapClick,
 }: LeafletMapProps) {
@@ -90,27 +99,34 @@ export function LeafletMap({
 
     group.clearLayers();
 
-    // 1. Road block / hazard zones
-    for (const report of roadReports.filter((r) => r.is_active)) {
-      const color =
-        report.severity === 'Blocked'
-          ? '#DC2626'
-          : report.severity === 'Hazardous'
-          ? '#EA580C'
-          : '#D97706';
+    const showEmergencies = visibleLayers?.emergencies ?? true;
+    const showSuppliers = visibleLayers?.suppliers ?? true;
+    const showVehicles = visibleLayers?.vehicles ?? true;
+    const showRoadReports = visibleLayers?.roadReports ?? true;
 
-      L.circle([report.latitude, report.longitude], {
-        radius: report.radius_km * 1000,
-        color,
-        fillColor: color,
-        fillOpacity: 0.18,
-        weight: 2,
-        dashArray: '4 4',
-      })
-        .bindPopup(
-          `<div style="font-size:12px;"><strong>${report.severity}: ${report.road_name}</strong><br/>${report.description}</div>`
-        )
-        .addTo(group);
+    // 1. Road block / hazard zones
+    if (showRoadReports) {
+      for (const report of roadReports.filter((r) => r.is_active)) {
+        const color =
+          report.severity === 'Blocked'
+            ? '#DC2626'
+            : report.severity === 'Hazardous'
+            ? '#EA580C'
+            : '#D97706';
+
+        L.circle([report.latitude, report.longitude], {
+          radius: report.radius_km * 1000,
+          color,
+          fillColor: color,
+          fillOpacity: 0.18,
+          weight: 2,
+          dashArray: '4 4',
+        })
+          .bindPopup(
+            `<div style="font-size:12px;"><strong>${report.severity}: ${report.road_name}</strong><br/>${report.description}</div>`
+          )
+          .addTo(group);
+      }
     }
 
     // 2. Candidate / Recommended routes
@@ -135,46 +151,50 @@ export function LeafletMap({
     }
 
     // 3. Suppliers & Warehouses
-    for (const sup of suppliers) {
-      const markerHtml = `<div style="width:14px;height:14px;background:${
-        sup.is_warehouse ? '#0F172A' : '#1E40AF'
-      };border:2px solid #fff;border-radius:2px;box-shadow:0 1px 3px rgba(0,0,0,0.4);"></div>`;
-      L.marker([sup.latitude, sup.longitude], {
-        icon: L.divIcon({
-          html: markerHtml,
-          className: '',
-          iconSize: [14, 14],
-          iconAnchor: [7, 7],
-        }),
-      })
-        .bindPopup(
-          `<div style="font-size:12px;"><strong>${sup.name}</strong><br/>${
-            sup.is_warehouse ? 'Central Warehouse' : 'Regional Supplier'
-          } · ${sup.status}<br/>${sup.location_name}</div>`
-        )
-        .addTo(group);
+    if (showSuppliers) {
+      for (const sup of suppliers) {
+        const markerHtml = `<div style="width:14px;height:14px;background:${
+          sup.is_warehouse ? '#0F172A' : '#1E40AF'
+        };border:2px solid #fff;border-radius:2px;box-shadow:0 1px 3px rgba(0,0,0,0.4);"></div>`;
+        L.marker([sup.latitude, sup.longitude], {
+          icon: L.divIcon({
+            html: markerHtml,
+            className: '',
+            iconSize: [14, 14],
+            iconAnchor: [7, 7],
+          }),
+        })
+          .bindPopup(
+            `<div style="font-size:12px;"><strong>${sup.name}</strong><br/>${
+              sup.is_warehouse ? 'Central Warehouse' : 'Regional Supplier'
+            } · ${sup.status}<br/>${sup.location_name}</div>`
+          )
+          .addTo(group);
+      }
     }
 
     // 4. Emergencies
-    for (const em of emergencies) {
-      const color =
-        em.severity === 'Critical'
-          ? '#DC2626'
-          : em.severity === 'High'
-          ? '#EA580C'
-          : '#D97706';
+    if (showEmergencies) {
+      for (const em of emergencies) {
+        const color =
+          em.severity === 'Critical'
+            ? '#DC2626'
+            : em.severity === 'High'
+            ? '#EA580C'
+            : '#D97706';
 
-      L.circleMarker([em.latitude, em.longitude], {
-        radius: em.severity === 'Critical' ? 11 : 8,
-        color: '#FFFFFF',
-        weight: 2,
-        fillColor: color,
-        fillOpacity: 0.92,
-      })
-        .bindPopup(
-          `<div style="font-size:12px;"><strong>${em.title}</strong><br/>${em.type} · Severity: ${em.severity} (${em.status})<br/>Affected: ${em.affected_population.toLocaleString()}<br/>${em.location_name}</div>`
-        )
-        .addTo(group);
+        L.circleMarker([em.latitude, em.longitude], {
+          radius: em.severity === 'Critical' ? 11 : 8,
+          color: '#FFFFFF',
+          weight: 2,
+          fillColor: color,
+          fillOpacity: 0.92,
+        })
+          .bindPopup(
+            `<div style="font-size:12px;"><strong>${em.title}</strong><br/>${em.type} · Severity: ${em.severity} (${em.status})<br/>Affected: ${em.affected_population.toLocaleString()}<br/>${em.location_name}</div>`
+          )
+          .addTo(group);
+      }
     }
 
     // 5. Delivery Destinations (for active orders)
@@ -195,28 +215,30 @@ export function LeafletMap({
     }
 
     // 6. Vehicles
-    for (const v of vehicles) {
-      const bg =
-        v.status === 'In Transit'
-          ? '#16A34A'
-          : v.status === 'Assigned'
-          ? '#EA580C'
-          : '#334155';
-      const markerHtml = `<div style="padding:2px 5px;background:${bg};color:#fff;font-size:10px;font-weight:600;border-radius:3px;border:1px solid #fff;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,0.35);">${v.type.split(' ')[0]}</div>`;
-      L.marker([v.latitude, v.longitude], {
-        icon: L.divIcon({
-          html: markerHtml,
-          className: '',
-          iconSize: [52, 20],
-          iconAnchor: [26, 10],
-        }),
-      })
-        .bindPopup(
-          `<div style="font-size:12px;"><strong>${v.name}</strong> (${v.registration_number})<br/>Type: ${v.type} · Status: ${v.status}<br/>Location: ${v.current_location_name}</div>`
-        )
-        .addTo(group);
+    if (showVehicles) {
+      for (const v of vehicles) {
+        const bg =
+          v.status === 'In Transit'
+            ? '#16A34A'
+            : v.status === 'Assigned'
+            ? '#EA580C'
+            : '#334155';
+        const markerHtml = `<div style="padding:2px 5px;background:${bg};color:#fff;font-size:10px;font-weight:600;border-radius:3px;border:1px solid #fff;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,0.35);">${v.type.split(' ')[0]}</div>`;
+        L.marker([v.latitude, v.longitude], {
+          icon: L.divIcon({
+            html: markerHtml,
+            className: '',
+            iconSize: [52, 20],
+            iconAnchor: [26, 10],
+          }),
+        })
+          .bindPopup(
+            `<div style="font-size:12px;"><strong>${v.name}</strong> (${v.registration_number})<br/>Type: ${v.type} · Status: ${v.status}<br/>Location: ${v.current_location_name}</div>`
+          )
+          .addTo(group);
+      }
     }
-  }, [emergencies, suppliers, vehicles, orders, roadReports, routes]);
+  }, [emergencies, suppliers, vehicles, orders, roadReports, routes, visibleLayers]);
 
   return (
     <div

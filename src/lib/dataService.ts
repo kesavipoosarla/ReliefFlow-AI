@@ -84,31 +84,151 @@ function getLocalUsers(): LocalUserAccount[] {
   return [];
 }
 
-export async function getCurrentSession(): Promise<Profile | null> {
-  try {
-    const raw = localStorage.getItem(LOCAL_AUTH_KEY);
-    if (!raw) return null;
-    const cached = JSON.parse(raw) as Profile;
+function formatSupabaseError(err: unknown): string {
+  const msg =
+    err && typeof err === 'object' && 'message' in err
+      ? String((err as { message: unknown }).message)
+      : String(err ?? 'Unknown database error');
+  if (
+    /failed to fetch|networkerror|load failed|fetch|econnrefused|timeout/i.test(
+      msg
+    )
+  ) {
+    return 'Unable to reach Supabase server. Please verify VITE_SUPABASE_URL and your network connection.';
+  }
+  return msg;
+}
 
-    if (isSupabaseConfigured && supabase && cached?.id) {
-      const { data: profileRow } = await supabase
+async function fetchProfileByUserId(
+  userId: string
+): Promise<{ profile: Profile | null; error: string | null }> {
+  if (!supabase) {
+    return { profile: null, error: 'Supabase client is not configured.' };
+  }
+
+  try {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { data, error } = await supabase
         .from('profiles')
         .select('id, full_name, email, role, created_at')
-        .eq('id', cached.id)
+        .eq('id', userId)
         .maybeSingle();
 
-      if (profileRow) {
-        localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify(profileRow));
-        return profileRow as Profile;
+      if (error) {
+        return { profile: null, error: formatSupabaseError(error) };
       }
-      localStorage.removeItem(LOCAL_AUTH_KEY);
-      return null;
+
+      if (data) {
+        return { profile: data as Profile, error: null };
+      }
+
+      if (attempt < 2) {
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      }
     }
 
-    return cached;
-  } catch {
-    return null;
+    return {
+      profile: null,
+      error:
+        'User profile not found in public.profiles. Please run supabase/migrations/002_supabase_auth_migration.sql in your Supabase SQL Editor so the auth.users profile trigger is active.',
+    };
+  } catch (err) {
+    return { profile: null, error: formatSupabaseError(err) };
   }
+}
+
+export async function getCurrentSession(): Promise<{
+  profile: Profile | null;
+  error: string | null;
+}> {
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const {
+        data: { session },
+        error,
+      } = await supabase.auth.getSession();
+
+      if (error) {
+        return { profile: null, error: formatSupabaseError(error) };
+      }
+
+      if (!session?.user) {
+        return { profile: null, error: null };
+      }
+
+      return fetchProfileByUserId(session.user.id);
+    } catch (err) {
+      return { profile: null, error: formatSupabaseError(err) };
+    }
+  }
+
+  try {
+    const raw = localStorage.getItem(LOCAL_AUTH_KEY);
+    if (!raw) return { profile: null, error: null };
+    return { profile: JSON.parse(raw) as Profile, error: null };
+  } catch {
+    return { profile: null, error: null };
+  }
+}
+
+export function subscribeToAuthChanges(
+  callback: (profile: Profile | null, error?: string | null) => void
+): () => void {
+  if (!isSupabaseConfigured || !supabase) {
+    return () => {};
+  }
+
+  const {
+    data: { subscription },
+  } = supabase.auth.onAuthStateChange((_event, session) => {
+    if (!session?.user) {
+      callback(null, null);
+      return;
+    }
+
+    void fetchProfileByUserId(session.user.id).then(({ profile, error }) => {
+      callback(profile, error);
+    });
+  });
+
+  return () => {
+    subscription.unsubscribe();
+  };
+}
+
+export function subscribeToLiveUpdates(onChange: () => void): () => void {
+  if (!isSupabaseConfigured || !supabase) {
+    return () => {};
+  }
+
+  const client = supabase;
+  const channel = client
+    .channel('reliefflow-live')
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'emergencies' },
+      onChange
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'relief_orders' },
+      onChange
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'road_reports' },
+      onChange
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'resources' },
+      onChange
+    )
+    .subscribe();
+
+  return () => {
+    void client.removeChannel(channel);
+  };
 }
 
 export async function signInWithEmail(
@@ -117,26 +237,27 @@ export async function signInWithEmail(
 ): Promise<{ profile: Profile | null; error: string | null }> {
   const cleanEmail = email.trim().toLowerCase();
   if (isSupabaseConfigured && supabase) {
-    const { data, error } = await supabase.rpc('verify_user_login', {
-      p_email: cleanEmail,
-      p_password: password,
-    });
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: cleanEmail,
+        password,
+      });
 
-    if (error) {
-      return { profile: null, error: error.message };
+      if (error) {
+        return { profile: null, error: formatSupabaseError(error) };
+      }
+
+      if (!data.session?.user) {
+        return {
+          profile: null,
+          error: 'Sign in succeeded but no active JWT session was issued.',
+        };
+      }
+
+      return fetchProfileByUserId(data.session.user.id);
+    } catch (err) {
+      return { profile: null, error: formatSupabaseError(err) };
     }
-
-    const rows = (data ?? []) as Profile[];
-    const matchedProfile = rows[0] ?? null;
-    if (!matchedProfile) {
-      return {
-        profile: null,
-        error: 'Invalid email or password. Please check your details or register first.',
-      };
-    }
-
-    localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify(matchedProfile));
-    return { profile: matchedProfile, error: null };
   }
 
   const users = getLocalUsers();
@@ -162,25 +283,38 @@ export async function signUpWithEmail(params: {
 }): Promise<{ profile: Profile | null; error: string | null }> {
   const cleanEmail = params.email.trim().toLowerCase();
   if (isSupabaseConfigured && supabase) {
-    const { data, error } = await supabase.rpc('register_user_account', {
-      p_full_name: params.fullName.trim(),
-      p_email: cleanEmail,
-      p_password: params.password,
-      p_role: params.role,
-    });
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email: cleanEmail,
+        password: params.password,
+        options: {
+          data: {
+            full_name: params.fullName.trim(),
+            role: params.role,
+          },
+        },
+      });
 
-    if (error) {
-      return { profile: null, error: error.message };
+      if (error) {
+        return { profile: null, error: formatSupabaseError(error) };
+      }
+
+      if (data.user && !data.session) {
+        return {
+          profile: null,
+          error:
+            'Account created, but email confirmation is still enabled in Supabase. Turn off "Confirm email" under Authentication -> Providers -> Email to sign in without email codes.',
+        };
+      }
+
+      if (!data.session?.user) {
+        return { profile: null, error: 'Registration failed: no active session.' };
+      }
+
+      return fetchProfileByUserId(data.session.user.id);
+    } catch (err) {
+      return { profile: null, error: formatSupabaseError(err) };
     }
-
-    const rows = (data ?? []) as Profile[];
-    const newProfile = rows[0] ?? null;
-    if (!newProfile) {
-      return { profile: null, error: 'Registration failed.' };
-    }
-
-    localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify(newProfile));
-    return { profile: newProfile, error: null };
   }
 
   const users = getLocalUsers();
@@ -207,6 +341,10 @@ export async function signUpWithEmail(params: {
 }
 
 export async function signOutUser(): Promise<void> {
+  if (isSupabaseConfigured && supabase) {
+    await supabase.auth.signOut();
+    return;
+  }
   localStorage.removeItem(LOCAL_AUTH_KEY);
 }
 
@@ -234,21 +372,78 @@ export async function loadAllData(): Promise<AppDatabaseState> {
       logsRes,
       notifRes,
     ] = await Promise.all([
-      supabase.from('profiles').select('id, full_name, email, role, created_at'),
-      supabase.from('emergencies').select('*').order('created_at', { ascending: false }),
-      supabase.from('suppliers').select('*').order('created_at', { ascending: false }),
-      supabase.from('resources').select('*').order('updated_at', { ascending: false }),
-      supabase.from('vehicles').select('*').order('name', { ascending: true }),
-      supabase.from('relief_orders').select('*').order('created_at', { ascending: false }),
-      supabase.from('order_items').select('*'),
-      supabase.from('deliveries').select('*').order('updated_at', { ascending: false }),
-      supabase.from('road_reports').select('*').order('created_at', { ascending: false }),
-      supabase.from('agent_logs').select('*').order('executed_at', { ascending: false }),
-      supabase.from('notifications').select('*').order('created_at', { ascending: false }),
+      supabase
+        .from('profiles')
+        .select('id, full_name, email, role, created_at')
+        .order('created_at', { ascending: false })
+        .limit(100),
+      supabase
+        .from('emergencies')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(100),
+      supabase
+        .from('suppliers')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(100),
+      supabase
+        .from('resources')
+        .select('*')
+        .order('updated_at', { ascending: false })
+        .limit(100),
+      supabase
+        .from('vehicles')
+        .select('*')
+        .order('updated_at', { ascending: false })
+        .limit(100),
+      supabase
+        .from('relief_orders')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(100),
+      supabase.from('order_items').select('*').limit(100),
+      supabase
+        .from('deliveries')
+        .select('*')
+        .order('updated_at', { ascending: false })
+        .limit(100),
+      supabase
+        .from('road_reports')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(100),
+      supabase
+        .from('agent_logs')
+        .select('*')
+        .order('executed_at', { ascending: false })
+        .limit(100),
+      supabase
+        .from('notifications')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(100),
     ]);
 
+    const firstError =
+      emergenciesRes.error ||
+      suppliersRes.error ||
+      resourcesRes.error ||
+      vehiclesRes.error ||
+      ordersRes.error ||
+      itemsRes.error ||
+      deliveriesRes.error ||
+      roadsRes.error ||
+      logsRes.error ||
+      notifRes.error ||
+      profilesRes.error;
+
+    if (firstError) {
+      throw new Error(formatSupabaseError(firstError));
+    }
+
     const existingEmergencies = (emergenciesRes.data ?? []) as Emergency[];
-    if (existingEmergencies.length === 0 && !emergenciesRes.error) {
+    if (existingEmergencies.length === 0) {
       // Seed demonstration records into empty Supabase project (null out demo user FKs)
       const seed = createInitialSeedData();
       const emergenciesSeed = seed.emergencies.map((e) => ({ ...e, created_by: null }));
@@ -404,11 +599,22 @@ export async function updateEmergencyStatus(
 
 export async function triggerAgentWorkflowForEmergency(
   emergencyId: string,
-  actorId: string | null
+  actorId: string | null,
+  escalatePopFactor?: number
 ): Promise<WorkflowResult | null> {
   const db = await loadAllData();
-  const emergency = db.emergencies.find((e) => e.id === emergencyId);
-  if (!emergency) return null;
+  const baseEmergency = db.emergencies.find((e) => e.id === emergencyId);
+  if (!baseEmergency) return null;
+
+  const emergency: Emergency = escalatePopFactor
+    ? {
+        ...baseEmergency,
+        affected_population: Math.round(
+          baseEmergency.affected_population * escalatePopFactor
+        ),
+        severity: 'Critical',
+      }
+    : baseEmergency;
 
   const workflow = executeMultiAgentWorkflow({
     emergency,
@@ -424,7 +630,12 @@ export async function triggerAgentWorkflowForEmergency(
   if (isSupabaseConfigured && supabase) {
     await supabase
       .from('emergencies')
-      .update({ weather_summary: weatherSummary, updated_at: new Date().toISOString() })
+      .update({
+        affected_population: emergency.affected_population,
+        severity: emergency.severity,
+        weather_summary: weatherSummary,
+        updated_at: new Date().toISOString(),
+      })
       .eq('id', emergencyId);
     await supabase.from('relief_orders').insert(workflow.logisticsOutput.generatedOrder);
     await supabase.from('order_items').insert(workflow.logisticsOutput.orderItems);
@@ -434,6 +645,8 @@ export async function triggerAgentWorkflowForEmergency(
     const local = readLocalDb();
     const em = local.emergencies.find((e) => e.id === emergencyId);
     if (em) {
+      em.affected_population = emergency.affected_population;
+      em.severity = emergency.severity;
       em.weather_summary = weatherSummary;
       em.updated_at = new Date().toISOString();
     }
@@ -761,7 +974,43 @@ export async function updateReliefOrderAssignmentAndStatus(params: {
   }
 
   if (isSupabaseConfigured && supabase) {
-    await supabase.from('relief_orders').update(updatedFields).eq('id', order.id);
+    // Atomic PostgreSQL approval: validates stock, deducts inventory, marks Approved
+    if (params.nextStatus === 'Approved' && order.status === 'Pending') {
+      if (
+        (params.supplier_id !== undefined && params.supplier_id !== order.supplier_id) ||
+        (params.vehicle_id !== undefined && params.vehicle_id !== order.vehicle_id)
+      ) {
+        const { error: assignErr } = await supabase
+          .from('relief_orders')
+          .update({
+            supplier_id: supplierId,
+            vehicle_id: vehicleId,
+            updated_at: now,
+          })
+          .eq('id', order.id);
+        if (assignErr) {
+          return { ok: false, error: formatSupabaseError(assignErr) };
+        }
+      }
+
+      const { error: rpcError } = await supabase.rpc('approve_relief_order_atomic', {
+        p_order_id: order.id,
+      });
+
+      if (rpcError) {
+        return { ok: false, error: formatSupabaseError(rpcError) };
+      }
+
+      return { ok: true };
+    }
+
+    const { error: orderErr } = await supabase
+      .from('relief_orders')
+      .update(updatedFields)
+      .eq('id', order.id);
+    if (orderErr) {
+      return { ok: false, error: formatSupabaseError(orderErr) };
+    }
 
     if (vehicleId) {
       const vStatus: VehicleStatus =
@@ -770,7 +1019,7 @@ export async function updateReliefOrderAssignmentAndStatus(params: {
           : params.nextStatus === 'In Transit' || params.nextStatus === 'Dispatched'
           ? 'In Transit'
           : 'Assigned';
-      await supabase
+      const { error: vehErr } = await supabase
         .from('vehicles')
         .update({
           status: vStatus,
@@ -785,10 +1034,13 @@ export async function updateReliefOrderAssignmentAndStatus(params: {
           updated_at: now,
         })
         .eq('id', vehicleId);
+      if (vehErr) {
+        return { ok: false, error: formatSupabaseError(vehErr) };
+      }
     }
 
     if (params.nextStatus === 'Dispatched' && !existingDelivery) {
-      await supabase.from('deliveries').insert({
+      const { error: delErr } = await supabase.from('deliveries').insert({
         id: makeUuid(),
         order_id: order.id,
         vehicle_id: vehicleId,
@@ -800,8 +1052,11 @@ export async function updateReliefOrderAssignmentAndStatus(params: {
         completed_at: null,
         updated_at: now,
       });
+      if (delErr) {
+        return { ok: false, error: formatSupabaseError(delErr) };
+      }
     } else if (existingDelivery) {
-      await supabase
+      const { error: delUpdateErr } = await supabase
         .from('deliveries')
         .update({
           vehicle_id: vehicleId,
@@ -815,22 +1070,8 @@ export async function updateReliefOrderAssignmentAndStatus(params: {
           updated_at: now,
         })
         .eq('id', existingDelivery.id);
-    }
-
-    if (params.nextStatus === 'Dispatched' && order.status !== 'Dispatched') {
-      for (const item of items) {
-        if (item.resource_id) {
-          const res = db.resources.find((r) => r.id === item.resource_id);
-          if (res) {
-            await supabase
-              .from('resources')
-              .update({
-                quantity: Math.max(0, res.quantity - item.quantity),
-                updated_at: now,
-              })
-              .eq('id', res.id);
-          }
-        }
+      if (delUpdateErr) {
+        return { ok: false, error: formatSupabaseError(delUpdateErr) };
       }
     }
 
@@ -840,8 +1081,38 @@ export async function updateReliefOrderAssignmentAndStatus(params: {
     return { ok: true };
   }
 
-  // Local mode update
+  // Local mode update (only active when Supabase is not configured)
   const local = readLocalDb();
+
+  if (params.nextStatus === 'Approved' && order.status === 'Pending') {
+    for (const item of items) {
+      if (item.resource_id) {
+        const res = local.resources.find((r) => r.id === item.resource_id);
+        if (!res) {
+          return {
+            ok: false,
+            error: `Resource inventory record missing for ${item.resource_name}.`,
+          };
+        }
+        if (res.quantity < item.quantity) {
+          return {
+            ok: false,
+            error: `Insufficient stock for ${item.resource_name}: ${res.quantity} available, ${item.quantity} ${item.unit} required.`,
+          };
+        }
+      }
+    }
+    for (const item of items) {
+      if (item.resource_id) {
+        const res = local.resources.find((r) => r.id === item.resource_id);
+        if (res) {
+          res.quantity -= item.quantity;
+          res.updated_at = now;
+        }
+      }
+    }
+  }
+
   const localOrder = local.relief_orders.find((o) => o.id === order.id);
   if (localOrder) {
     Object.assign(localOrder, updatedFields);
@@ -891,23 +1162,69 @@ export async function updateReliefOrderAssignmentAndStatus(params: {
     localDel.updated_at = now;
   }
 
-  // Deduct stock upon dispatch
-  if (params.nextStatus === 'Dispatched' && order.status !== 'Dispatched') {
-    for (const item of items) {
-      if (item.resource_id) {
-        const res = local.resources.find((r) => r.id === item.resource_id);
-        if (res) {
-          res.quantity = Math.max(0, res.quantity - item.quantity);
-          res.updated_at = now;
-        }
-      }
-    }
-  }
-
   if (notificationToAdd) {
     local.notifications.unshift(notificationToAdd);
   }
   writeLocalDb(local);
+  return { ok: true };
+}
+
+export async function deleteEmergency(
+  emergencyId: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (isSupabaseConfigured && supabase) {
+    const { error } = await supabase
+      .from('emergencies')
+      .delete()
+      .eq('id', emergencyId);
+    if (error) {
+      return { ok: false, error: formatSupabaseError(error) };
+    }
+    return { ok: true };
+  }
+  const db = readLocalDb();
+  db.emergencies = db.emergencies.filter((e) => e.id !== emergencyId);
+  db.relief_orders = db.relief_orders.filter((o) => o.emergency_id !== emergencyId);
+  writeLocalDb(db);
+  return { ok: true };
+}
+
+export async function deleteSupplier(
+  supplierId: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (isSupabaseConfigured && supabase) {
+    const { error } = await supabase
+      .from('suppliers')
+      .delete()
+      .eq('id', supplierId);
+    if (error) {
+      return { ok: false, error: formatSupabaseError(error) };
+    }
+    return { ok: true };
+  }
+  const db = readLocalDb();
+  db.suppliers = db.suppliers.filter((s) => s.id !== supplierId);
+  db.resources = db.resources.filter((r) => r.supplier_id !== supplierId);
+  writeLocalDb(db);
+  return { ok: true };
+}
+
+export async function deleteVehicle(
+  vehicleId: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (isSupabaseConfigured && supabase) {
+    const { error } = await supabase
+      .from('vehicles')
+      .delete()
+      .eq('id', vehicleId);
+    if (error) {
+      return { ok: false, error: formatSupabaseError(error) };
+    }
+    return { ok: true };
+  }
+  const db = readLocalDb();
+  db.vehicles = db.vehicles.filter((v) => v.id !== vehicleId);
+  writeLocalDb(db);
   return { ok: true };
 }
 

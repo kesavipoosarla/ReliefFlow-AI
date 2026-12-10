@@ -51,6 +51,21 @@ export function EmergencyMapPage({
   const [roadLng, setRoadLng] = useState(85.83);
   const [radiusKm, setRadiusKm] = useState(5);
 
+  const [showEmergencies, setShowEmergencies] = useState(true);
+  const [showSuppliers, setShowSuppliers] = useState(true);
+  const [showVehicles, setShowVehicles] = useState(true);
+  const [showRoadBlocks, setShowRoadBlocks] = useState(true);
+
+  const visibleLayers = useMemo(
+    () => ({
+      emergencies: showEmergencies,
+      suppliers: showSuppliers,
+      vehicles: showVehicles,
+      roadReports: showRoadBlocks,
+    }),
+    [showEmergencies, showSuppliers, showVehicles, showRoadBlocks]
+  );
+
   const selectedEmergency =
     emergencies.find((e) => e.id === selectedEmergencyId) ?? emergencies[0] ?? null;
   const selectedSupplier =
@@ -126,12 +141,44 @@ export function EmergencyMapPage({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
-          <span>Red: Emergencies / Blocked</span>
-          <span aria-hidden="true">·</span>
-          <span>Navy: Suppliers</span>
-          <span aria-hidden="true">·</span>
-          <span>Green: Estimated Route</span>
+        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-700">
+          <span className="font-medium text-slate-500">Layers:</span>
+          <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={showEmergencies}
+              onChange={(e) => setShowEmergencies(e.target.checked)}
+              className="rounded border-slate-300"
+            />
+            <span>Emergencies</span>
+          </label>
+          <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={showSuppliers}
+              onChange={(e) => setShowSuppliers(e.target.checked)}
+              className="rounded border-slate-300"
+            />
+            <span>Suppliers</span>
+          </label>
+          <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={showVehicles}
+              onChange={(e) => setShowVehicles(e.target.checked)}
+              className="rounded border-slate-300"
+            />
+            <span>Vehicles</span>
+          </label>
+          <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={showRoadBlocks}
+              onChange={(e) => setShowRoadBlocks(e.target.checked)}
+              className="rounded border-slate-300"
+            />
+            <span>Road Blocks</span>
+          </label>
         </div>
       </div>
 
@@ -145,6 +192,7 @@ export function EmergencyMapPage({
             orders={orders}
             roadReports={roadReports}
             routes={routeAnalysis?.candidates ?? []}
+            visibleLayers={visibleLayers}
             heightClass="h-[460px]"
             onMapClick={(lat, lng) => {
               setRoadLat(lat);
@@ -296,8 +344,8 @@ export function EmergencyMapPage({
             Road Block &amp; Hazard Reports ({roadReports.length})
           </h3>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+        <div className="overflow-x-auto w-full">
+          <table className="w-full min-w-[640px] text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
                 <th className="py-2.5 px-4">Road Segment</th>

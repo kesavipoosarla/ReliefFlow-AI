@@ -6,9 +6,10 @@ import type { Profile, UserRole } from '../types/domain';
 
 interface AuthPageProps {
   onAuthenticated: (profile: Profile) => void;
+  connectionError?: string | null;
 }
 
-export function AuthPage({ onAuthenticated }: AuthPageProps) {
+export function AuthPage({ onAuthenticated, connectionError }: AuthPageProps) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -16,6 +17,7 @@ export function AuthPage({ onAuthenticated }: AuthPageProps) {
   const [role, setRole] = useState<UserRole>('coordinator');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const displayError = error || connectionError;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -149,12 +151,12 @@ export function AuthPage({ onAuthenticated }: AuthPageProps) {
               : 'Register as Administrator or Relief Coordinator'}
           </p>
 
-          {error && (
+          {displayError && (
             <div
               role="alert"
               className="mt-5 p-3 rounded border border-red-200 bg-red-50 text-sm text-red-800"
             >
-              {error}
+              {displayError}
             </div>
           )}
 

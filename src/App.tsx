@@ -31,6 +31,8 @@ import {
   markNotificationRead,
   resetDemonstrationData,
   signOutUser,
+  subscribeToAuthChanges,
+  subscribeToLiveUpdates,
 } from './lib/dataService';
 import { isSupabaseConfigured } from './lib/supabase';
 import type { AppDatabaseState, Profile } from './types/domain';
@@ -57,22 +59,63 @@ export default function App() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [connectionError, setConnectionError] = useState<string | null>(null);
 
   const refreshData = useCallback(async () => {
-    const data = await loadAllData();
-    setDb(data);
+    try {
+      const data = await loadAllData();
+      setDb(data);
+      setConnectionError(null);
+    } catch (err) {
+      setConnectionError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to reach Supabase server. Please check your configuration.'
+      );
+    }
   }, []);
 
   useEffect(() => {
+    let mounted = true;
     (async () => {
-      const sessionProfile = await getCurrentSession();
-      setUser(sessionProfile);
+      const { profile, error } = await getCurrentSession();
+      if (!mounted) return;
+      setUser(profile);
+      setConnectionError(error);
       setAuthChecked(true);
-      if (sessionProfile) {
+      if (profile) {
         await refreshData();
       }
     })();
+
+    const unsubscribeAuth = subscribeToAuthChanges((nextProfile, authErr) => {
+      if (!mounted) return;
+      if (authErr) {
+        setConnectionError(authErr);
+      }
+      setUser(nextProfile);
+      if (nextProfile) {
+        void refreshData();
+      } else {
+        setDb(null);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      unsubscribeAuth();
+    };
   }, [refreshData]);
+
+  useEffect(() => {
+    if (!user) return;
+    const unsubscribeLive = subscribeToLiveUpdates(() => {
+      void refreshData();
+    });
+    return () => {
+      unsubscribeLive();
+    };
+  }, [user, refreshData]);
 
   function showToast(msg: string) {
     setToastMessage(msg);
@@ -82,6 +125,7 @@ export default function App() {
   }
 
   async function handleAuthenticated(profile: Profile) {
+    setConnectionError(null);
     setUser(profile);
     await refreshData();
   }
@@ -107,7 +151,12 @@ export default function App() {
   }
 
   if (!user) {
-    return <AuthPage onAuthenticated={handleAuthenticated} />;
+    return (
+      <AuthPage
+        onAuthenticated={handleAuthenticated}
+        connectionError={connectionError}
+      />
+    );
   }
 
   const unreadNotifications =
@@ -202,7 +251,11 @@ export default function App() {
           <div className="pt-2 border-t border-slate-800 flex items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="font-medium text-white truncate">{user.full_name}</p>
-              <p className="text-slate-400 capitalize">{user.role}</p>
+              <p className="text-slate-400">
+                {user.role === 'administrator'
+                  ? 'Administrator · Full Access'
+                  : 'Relief Coordinator'}
+              </p>
             </div>
             <button
               type="button"
@@ -235,7 +288,24 @@ export default function App() {
             </h1>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+            <span
+              title={
+                user.role === 'administrator'
+                  ? 'Administrator permissions: can delete emergencies, suppliers, and vehicles'
+                  : 'Relief Coordinator permissions: operational planning and approvals'
+              }
+              className={`hidden md:inline-flex items-center px-2.5 py-1 rounded border text-[11px] font-medium whitespace-nowrap ${
+                user.role === 'administrator'
+                  ? 'border-slate-300 bg-slate-100 text-slate-900'
+                  : 'border-slate-200 bg-slate-50 text-slate-600'
+              }`}
+            >
+              {user.role === 'administrator'
+                ? 'Administrator'
+                : 'Relief Coordinator'}
+            </span>
+
             <button
               type="button"
               onClick={() => setNotificationsOpen((prev) => !prev)}
@@ -259,6 +329,23 @@ export default function App() {
             </button>
           </div>
         </header>
+
+        {/* Supabase Unreachable / Error Alert */}
+        {connectionError && (
+          <div
+            role="alert"
+            className="mx-4 lg:mx-8 mt-4 p-3 rounded border border-red-200 bg-red-50 text-sm text-red-800 flex items-center justify-between gap-3"
+          >
+            <span>{connectionError}</span>
+            <button
+              type="button"
+              onClick={() => void refreshData()}
+              className="px-2.5 py-1 text-xs font-medium border border-red-300 bg-white hover:bg-red-100 text-red-900 rounded whitespace-nowrap"
+            >
+              Retry
+            </button>
+          </div>
+        )}
 
         {/* Action Toast Banner */}
         {toastMessage && (

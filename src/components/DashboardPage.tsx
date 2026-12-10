@@ -178,20 +178,43 @@ export function DashboardPage({ db, onNavigate }: DashboardPageProps) {
 
       {/* Connected 4-Agent Decision Pipeline Strip */}
       <section className="bg-white border border-slate-200 rounded p-5">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
           <div className="flex items-center gap-2">
             <Bot className="w-4 h-4 text-[#0F172A]" aria-hidden="true" />
             <h2 className="font-display text-sm font-semibold text-slate-900">
               Multi-Agent Coordination Chain
             </h2>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('agents')}
-            className="text-xs font-medium text-[#0F172A] hover:underline whitespace-nowrap shrink-0"
-          >
-            Open Agent Console
-          </button>
+
+          <div className="flex flex-wrap items-center gap-4 text-xs">
+            <span className="font-mono text-slate-600 tabular-nums">
+              Affected Pop.:{' '}
+              <strong className="text-slate-900">
+                {activeEmergencies
+                  .reduce((sum, e) => sum + e.affected_population, 0)
+                  .toLocaleString()}
+              </strong>
+            </span>
+            <span aria-hidden="true" className="text-slate-300">
+              ·
+            </span>
+            <span className="font-mono text-slate-600 tabular-nums">
+              Active Hazards:{' '}
+              <strong className="text-slate-900">
+                {db.road_reports.filter((r) => r.is_active).length}
+              </strong>
+            </span>
+            <span aria-hidden="true" className="text-slate-300">
+              ·
+            </span>
+            <button
+              type="button"
+              onClick={() => onNavigate('agents')}
+              className="font-medium text-[#0F172A] hover:underline whitespace-nowrap shrink-0"
+            >
+              Open Agent Console
+            </button>
+          </div>
         </div>
 
         <div className="mt-4 grid grid-cols-1 md:grid-cols-4 gap-3">

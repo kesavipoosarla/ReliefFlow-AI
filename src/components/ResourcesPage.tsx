@@ -1,9 +1,10 @@
-import { Plus, Send } from 'lucide-react';
+import { Plus, Send, Trash2 } from 'lucide-react';
 import React, { useState } from 'react';
 import {
   addOrUpdateResource,
   createManualReliefOrder,
   createSupplier,
+  deleteSupplier,
 } from '../lib/dataService';
 import type {
   Emergency,
@@ -135,6 +136,16 @@ export function ResourcesPage({
     );
   }
 
+  async function handleDeleteSupplier(sup: Supplier) {
+    const res = await deleteSupplier(sup.id);
+    if (!res.ok) {
+      onActionMessage(res.error || 'Failed to delete supplier.');
+      return;
+    }
+    await onRefresh();
+    onActionMessage(`Removed supplier "${sup.name}".`);
+  }
+
   const filteredResources =
     categoryFilter === 'All'
       ? resources
@@ -208,8 +219,8 @@ export function ResourcesPage({
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+        <div className="overflow-x-auto w-full">
+          <table className="w-full min-w-[720px] text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
                 <th className="py-3 px-4">Resource Name</th>
@@ -510,8 +521,8 @@ export function ResourcesPage({
             Registered Suppliers &amp; Warehouses ({suppliers.length})
           </h3>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+        <div className="overflow-x-auto w-full">
+          <table className="w-full min-w-[680px] text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
                 <th className="py-2.5 px-4">Supplier</th>
@@ -519,6 +530,9 @@ export function ResourcesPage({
                 <th className="py-2.5 px-4">Contact</th>
                 <th className="py-2.5 px-4">Location &amp; Coordinates</th>
                 <th className="py-2.5 px-4">Status</th>
+                {currentUser.role === 'administrator' && (
+                  <th className="py-2.5 px-4 text-right">Admin</th>
+                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm">
@@ -540,6 +554,19 @@ export function ResourcesPage({
                   <td className="py-2.5 px-4">
                     <SemanticStatus label={s.status} tone="success" />
                   </td>
+                  {currentUser.role === 'administrator' && (
+                    <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteSupplier(s)}
+                        aria-label={`Delete ${s.name}`}
+                        className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium border border-red-200 text-red-700 hover:bg-red-50 rounded"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Delete</span>
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

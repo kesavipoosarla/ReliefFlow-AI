@@ -1,7 +1,8 @@
-import { Plus, Play } from 'lucide-react';
+import { Plus, Play, Trash2 } from 'lucide-react';
 import React, { useState } from 'react';
 import {
   createEmergencyWithWorkflow,
+  deleteEmergency,
   updateEmergencyStatus,
 } from '../lib/dataService';
 import type {
@@ -77,6 +78,16 @@ export function EmergenciesPage({
   async function handleStatusChange(id: string, status: EmergencyStatus) {
     await updateEmergencyStatus(id, status);
     await onRefresh();
+  }
+
+  async function handleDeleteEmergency(em: Emergency) {
+    const res = await deleteEmergency(em.id);
+    if (!res.ok) {
+      onWorkflowExecuted(res.error || 'Failed to delete emergency.');
+      return;
+    }
+    await onRefresh();
+    onWorkflowExecuted(`Removed emergency "${em.title}".`);
   }
 
   function applyPreset(label: string) {
@@ -288,8 +299,8 @@ export function EmergenciesPage({
           </span>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+        <div className="overflow-x-auto w-full">
+          <table className="w-full min-w-[720px] text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
                 <th className="py-3 px-4">Incident &amp; Location</th>
@@ -299,6 +310,9 @@ export function EmergenciesPage({
                 <th className="py-3 px-4">Simulated Weather</th>
                 <th className="py-3 px-4">Status</th>
                 <th className="py-3 px-4">Updated</th>
+                {currentUser.role === 'administrator' && (
+                  <th className="py-3 px-4 text-right">Admin</th>
+                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm">
@@ -344,6 +358,19 @@ export function EmergenciesPage({
                   <td className="py-3 px-4 text-xs font-mono text-slate-500 whitespace-nowrap">
                     {formatShortTime(em.updated_at)}
                   </td>
+                  {currentUser.role === 'administrator' && (
+                    <td className="py-3 px-4 text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteEmergency(em)}
+                        aria-label={`Delete ${em.title}`}
+                        className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium border border-red-200 text-red-700 hover:bg-red-50 rounded"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Delete</span>
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

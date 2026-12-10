@@ -37,6 +37,8 @@ export function haversineKm(
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+const CORRIDOR_OBSTRUCTION_KM = 2.5;
+
 function pointToSegmentDistanceKm(
   pLat: number,
   pLng: number,
@@ -45,15 +47,21 @@ function pointToSegmentDistanceKm(
   bLat: number,
   bLng: number
 ): number {
-  const dx = bLng - aLng;
-  const dy = bLat - aLat;
-  if (dx === 0 && dy === 0) return haversineKm(pLat, pLng, aLat, aLng);
-  const t = Math.max(
-    0,
-    Math.min(1, ((pLng - aLng) * dx + (pLat - aLat) * dy) / (dx * dx + dy * dy))
-  );
-  const projLat = aLat + t * dy;
-  const projLng = aLng + t * dx;
+  const midLatRad = (((aLat + bLat) / 2) * Math.PI) / 180;
+  const kmPerDegLat = 111.32;
+  const kmPerDegLng = 111.32 * Math.max(0.01, Math.cos(midLatRad));
+
+  const bx = (bLng - aLng) * kmPerDegLng;
+  const by = (bLat - aLat) * kmPerDegLat;
+  const px = (pLng - aLng) * kmPerDegLng;
+  const py = (pLat - aLat) * kmPerDegLat;
+
+  const segLenSq = bx * bx + by * by;
+  if (segLenSq === 0) return haversineKm(pLat, pLng, aLat, aLng);
+
+  const t = Math.max(0, Math.min(1, (px * bx + py * by) / segLenSq));
+  const projLat = aLat + t * (bLat - aLat);
+  const projLng = aLng + t * (bLng - aLng);
   return haversineKm(pLat, pLng, projLat, projLng);
 }
 
@@ -316,8 +324,15 @@ export function runRouteAgent(
         if (d < minDist) minDist = d;
       }
 
-      if (minDist <= report.radius_km) {
-        warnings.push(`${report.severity}: ${report.road_name}`);
+      const thresholdKm = Math.max(
+        CORRIDOR_OBSTRUCTION_KM,
+        Number(report.radius_km) || 0
+      );
+
+      if (minDist <= thresholdKm) {
+        warnings.push(
+          `${report.severity}: ${report.road_name} (${minDist.toFixed(1)} km from corridor)`
+        );
         if (report.severity === 'Blocked') isBlocked = true;
         else isHazardous = true;
       }

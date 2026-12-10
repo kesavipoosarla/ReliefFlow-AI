@@ -1,7 +1,8 @@
-import { Navigation, Plus, RefreshCw } from 'lucide-react';
+import { Navigation, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import React, { useState } from 'react';
 import {
   advanceSimulatedDelivery,
+  deleteVehicle,
   registerVehicle,
   updateVehicleLocationAndStatus,
 } from '../lib/dataService';
@@ -97,6 +98,16 @@ export function VehiclesPage({
     await advanceSimulatedDelivery(deliveryId, currentUser.id);
     await onRefresh();
     onActionMessage('Simulated vehicle movement progressed toward destination.');
+  }
+
+  async function handleDeleteVehicle(vehicle: Vehicle) {
+    const res = await deleteVehicle(vehicle.id);
+    if (!res.ok) {
+      onActionMessage(res.error || 'Failed to delete vehicle.');
+      return;
+    }
+    await onRefresh();
+    onActionMessage(`Removed vehicle "${vehicle.name}".`);
   }
 
   return (
@@ -412,8 +423,8 @@ export function VehiclesPage({
               Fleet Roster ({vehicles.length})
             </h3>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+          <div className="overflow-x-auto w-full">
+            <table className="w-full min-w-[680px] text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
                   <th className="py-3 px-4">Vehicle</th>
@@ -422,6 +433,9 @@ export function VehiclesPage({
                   <th className="py-3 px-4">Current Location</th>
                   <th className="py-3 px-4">Status</th>
                   <th className="py-3 px-4">Updated</th>
+                  {currentUser.role === 'administrator' && (
+                    <th className="py-3 px-4 text-right">Admin</th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
@@ -453,6 +467,19 @@ export function VehiclesPage({
                     <td className="py-3 px-4 text-xs font-mono text-slate-500 whitespace-nowrap">
                       {formatShortTime(v.updated_at)}
                     </td>
+                    {currentUser.role === 'administrator' && (
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteVehicle(v)}
+                          aria-label={`Delete ${v.name}`}
+                          className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium border border-red-200 text-red-700 hover:bg-red-50 rounded"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Delete</span>
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

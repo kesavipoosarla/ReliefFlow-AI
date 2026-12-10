@@ -62,19 +62,22 @@ export function AgentsPage({
   const [running, setRunning] = useState(false);
   const [lastResult, setLastResult] = useState<WorkflowResult | null>(null);
 
-  async function handleRunWorkflow() {
+  async function handleRunWorkflow(escalateFactor?: number) {
     if (!selectedEmergencyId) return;
     setRunning(true);
     try {
       const result = await triggerAgentWorkflowForEmergency(
         selectedEmergencyId,
-        currentUser.id
+        currentUser.id,
+        escalateFactor
       );
       setLastResult(result);
       await onRefresh();
       if (result) {
         onWorkflowExecuted(
-          `Workflow complete · Pending Order ${result.logisticsOutput.generatedOrder.order_code}`
+          escalateFactor
+            ? `Escalation Re-Plan complete · Order ${result.logisticsOutput.generatedOrder.order_code}`
+            : `Workflow complete · Pending Order ${result.logisticsOutput.generatedOrder.order_code}`
         );
       }
     } finally {
@@ -88,7 +91,7 @@ export function AgentsPage({
 
       {/* Trigger Pipeline Control */}
       <section className="bg-white border border-slate-200 rounded p-5">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div>
             <h2 className="font-display text-sm font-semibold text-slate-900">
               Collaborative Multi-Agent Workflow
@@ -98,7 +101,7 @@ export function AgentsPage({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-end gap-3">
+          <div className="flex flex-wrap items-end gap-2.5">
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">
                 Emergency
@@ -110,7 +113,7 @@ export function AgentsPage({
               >
                 {emergencies.map((em) => (
                   <option key={em.id} value={em.id}>
-                    {em.title} ({em.severity})
+                    {em.title} ({em.severity} · {em.affected_population.toLocaleString()})
                   </option>
                 ))}
               </select>
@@ -119,51 +122,71 @@ export function AgentsPage({
             <button
               type="button"
               disabled={running || !selectedEmergencyId}
-              onClick={handleRunWorkflow}
+              onClick={() => handleRunWorkflow()}
               className="px-4 py-2 bg-[#0F172A] hover:bg-slate-800 text-white text-sm font-medium rounded flex items-center gap-2 whitespace-nowrap disabled:opacity-60"
             >
               <Play className="w-4 h-4" aria-hidden="true" />
               <span>{running ? 'Running...' : 'Trigger Workflow'}</span>
             </button>
+
+            <button
+              type="button"
+              disabled={running || !selectedEmergencyId}
+              onClick={() => handleRunWorkflow(1.5)}
+              className="px-3.5 py-2 border border-orange-300 bg-orange-50 hover:bg-orange-100 text-orange-900 text-sm font-medium rounded whitespace-nowrap disabled:opacity-60"
+            >
+              Escalate Crisis (+50% Pop)
+            </button>
           </div>
         </div>
 
-        {/* Live Handoff Summary */}
+        {/* Live Glass-Box Handoff Trace */}
         {lastResult && (
-          <div className="mt-5 pt-4 border-t border-slate-200 space-y-3">
+          <div className="mt-5 pt-4 border-t border-slate-200 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-mono font-semibold text-slate-900">
-                Generated: {lastResult.logisticsOutput.generatedOrder.order_code}
+                Coordinated Plan: {lastResult.logisticsOutput.generatedOrder.order_code}
               </span>
               <SemanticStatus label="Pending Approval" tone="warning" />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
               <div className="p-3 border border-slate-200 rounded bg-slate-50">
-                <p className="font-semibold text-slate-900">01 · Weather</p>
-                <p className="font-mono text-slate-600 mt-1">
-                  {lastResult.weatherOutput.weather.risk_level} ·{' '}
-                  {lastResult.weatherOutput.demandMultiplier}x demand
+                <p className="font-semibold text-slate-900">01 · Weather Input</p>
+                <p className="font-mono text-slate-700 mt-1">
+                  {lastResult.weatherOutput.weather.wind_kmh} km/h ·{' '}
+                  {lastResult.weatherOutput.weather.rainfall_mm_hr} mm/hr
+                </p>
+                <p className="text-slate-500 mt-1">
+                  Handoff: {lastResult.weatherOutput.demandMultiplier.toFixed(2)}x demand
                 </p>
               </div>
               <div className="p-3 border border-slate-200 rounded bg-slate-50">
-                <p className="font-semibold text-slate-900">02 · Resources</p>
-                <p className="font-mono text-slate-600 mt-1">
-                  {lastResult.resourceOutput.selectedSupplier?.name ?? 'N/A'} ·{' '}
-                  {lastResult.resourceOutput.shortages.length} shortage(s)
+                <p className="font-semibold text-slate-900">02 · Resource Match</p>
+                <p className="font-mono text-slate-700 mt-1">
+                  {lastResult.resourceOutput.selectedSupplier?.name ?? 'N/A'}
+                </p>
+                <p className="text-slate-500 mt-1">
+                  {lastResult.resourceOutput.shortages.length} shortage(s) flagged
                 </p>
               </div>
               <div className="p-3 border border-slate-200 rounded bg-slate-50">
-                <p className="font-semibold text-slate-900">03 · Routing</p>
-                <p className="font-mono text-slate-600 mt-1">
-                  {lastResult.routeOutput.recommendedRoute?.label ?? 'None'} ·{' '}
-                  {lastResult.routeOutput.recommendedRoute?.distance_km ?? 0} km
+                <p className="font-semibold text-slate-900">03 · Corridor Eval</p>
+                <p className="font-mono text-slate-700 mt-1">
+                  {lastResult.routeOutput.recommendedRoute?.label ?? 'None'}
+                </p>
+                <p className="text-slate-500 mt-1">
+                  {lastResult.routeOutput.recommendedRoute?.distance_km ?? 0} km ·{' '}
+                  {lastResult.routeOutput.affectedRoutesCount} hazard(s) avoided
                 </p>
               </div>
               <div className="p-3 border border-slate-200 rounded bg-slate-50">
-                <p className="font-semibold text-slate-900">04 · Logistics</p>
-                <p className="font-mono text-slate-600 mt-1">
+                <p className="font-semibold text-slate-900">04 · Fleet Dispatch</p>
+                <p className="font-mono text-slate-700 mt-1">
                   {lastResult.logisticsOutput.selectedVehicle?.name ?? 'Unassigned'}
+                </p>
+                <p className="text-slate-500 mt-1">
+                  {lastResult.logisticsOutput.orderItems.length} cargo line items
                 </p>
               </div>
             </div>
@@ -233,8 +256,8 @@ export function AgentsPage({
             Execution Log ({agentLogs.length})
           </h3>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+        <div className="overflow-x-auto w-full">
+          <table className="w-full min-w-[640px] text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
                 <th className="py-2.5 px-4">Agent</th>
