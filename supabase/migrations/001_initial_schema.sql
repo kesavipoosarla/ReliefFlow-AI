@@ -1,16 +1,26 @@
--- ReliefFlow AI: Initial Supabase PostgreSQL Schema & Row Level Security
--- Run this migration in your Supabase SQL Editor or via `supabase db push`.
+-- ReliefFlow AI: Complete Supabase PostgreSQL Schema (Idempotent & Upgrade-Safe)
+-- Run this entire script in your Supabase Dashboard -> SQL Editor -> New query -> Run.
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
--- 1. Profiles (extends auth.users with role-based access)
+-- Clean up old auth trigger from previous schema if present
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+DROP FUNCTION IF EXISTS public.handle_new_user();
+
+-- 1. Profiles / User Accounts Table (No email verification or auth.users dependency)
 CREATE TABLE IF NOT EXISTS public.profiles (
-  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   full_name TEXT NOT NULL,
   email TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL DEFAULT '',
   role TEXT NOT NULL DEFAULT 'coordinator' CHECK (role IN ('administrator', 'coordinator')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Upgrade existing profiles table safely if created by an earlier script
+ALTER TABLE public.profiles DROP CONSTRAINT IF EXISTS profiles_id_fkey;
+ALTER TABLE public.profiles ALTER COLUMN id SET DEFAULT gen_random_uuid();
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS password_hash TEXT NOT NULL DEFAULT '';
 
 -- 2. Emergencies
 CREATE TABLE IF NOT EXISTS public.emergencies (
@@ -115,7 +125,7 @@ CREATE TABLE IF NOT EXISTS public.deliveries (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 9. Road Reports (Blocked or hazardous roads)
+-- 9. Road Reports
 CREATE TABLE IF NOT EXISTS public.road_reports (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   road_name TEXT NOT NULL,
@@ -154,7 +164,8 @@ CREATE TABLE IF NOT EXISTS public.notifications (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Indexes for fast dashboard queries
+-- Indexes for fast queries
+CREATE INDEX IF NOT EXISTS idx_profiles_email ON public.profiles(LOWER(email));
 CREATE INDEX IF NOT EXISTS idx_emergencies_status ON public.emergencies(status);
 CREATE INDEX IF NOT EXISTS idx_emergencies_severity ON public.emergencies(severity);
 CREATE INDEX IF NOT EXISTS idx_resources_supplier ON public.resources(supplier_id);
@@ -166,32 +177,73 @@ CREATE INDEX IF NOT EXISTS idx_road_reports_active ON public.road_reports(is_act
 CREATE INDEX IF NOT EXISTS idx_agent_logs_emergency ON public.agent_logs(emergency_id, executed_at DESC);
 CREATE INDEX IF NOT EXISTS idx_notifications_unread ON public.notifications(is_read, created_at DESC);
 
--- Helper function for RLS role checks
-CREATE OR REPLACE FUNCTION public.get_user_role()
-RETURNS TEXT AS $$
-  SELECT role FROM public.profiles WHERE id = auth.uid();
-$$ LANGUAGE sql STABLE SECURITY DEFINER;
-
--- Automatically create a profile row whenever a new user signs up via Supabase Auth
-CREATE OR REPLACE FUNCTION public.handle_new_user()
-RETURNS TRIGGER AS $$
+-- Direct Sign-Up Function (Stores user name, email, role, and bcrypt password hash; no email verification)
+CREATE OR REPLACE FUNCTION public.register_user_account(
+  p_full_name TEXT,
+  p_email TEXT,
+  p_password TEXT,
+  p_role TEXT DEFAULT 'coordinator'
+)
+RETURNS TABLE (
+  id UUID,
+  full_name TEXT,
+  email TEXT,
+  role TEXT,
+  created_at TIMESTAMPTZ
+) AS $$
+DECLARE
+  v_clean_email TEXT := LOWER(TRIM(p_email));
+  v_clean_role TEXT := CASE WHEN p_role IN ('administrator', 'coordinator') THEN p_role ELSE 'coordinator' END;
+  v_new_id UUID;
 BEGIN
-  INSERT INTO public.profiles (id, full_name, email, role)
+  IF EXISTS (SELECT 1 FROM public.profiles p WHERE LOWER(p.email) = v_clean_email) THEN
+    RAISE EXCEPTION 'An account with this email already exists.';
+  END IF;
+
+  INSERT INTO public.profiles (full_name, email, password_hash, role)
   VALUES (
-    NEW.id,
-    COALESCE(NEW.raw_user_meta_data->>'full_name', NEW.email, 'Coordinator'),
-    NEW.email,
-    COALESCE(NEW.raw_user_meta_data->>'role', 'coordinator')
+    TRIM(p_full_name),
+    v_clean_email,
+    crypt(p_password, gen_salt('bf')),
+    v_clean_role
   )
-  ON CONFLICT (id) DO NOTHING;
-  RETURN NEW;
+  RETURNING public.profiles.id INTO v_new_id;
+
+  RETURN QUERY
+  SELECT p.id, p.full_name, p.email, p.role, p.created_at
+  FROM public.profiles p
+  WHERE p.id = v_new_id;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
-DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
-CREATE TRIGGER on_auth_user_created
-  AFTER INSERT ON auth.users
-  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+-- Direct Sign-In Verification Function (Verifies email & password against profiles table)
+CREATE OR REPLACE FUNCTION public.verify_user_login(
+  p_email TEXT,
+  p_password TEXT
+)
+RETURNS TABLE (
+  id UUID,
+  full_name TEXT,
+  email TEXT,
+  role TEXT,
+  created_at TIMESTAMPTZ
+) AS $$
+BEGIN
+  RETURN QUERY
+  SELECT p.id, p.full_name, p.email, p.role, p.created_at
+  FROM public.profiles p
+  WHERE LOWER(p.email) = LOWER(TRIM(p_email))
+    AND p.password_hash <> ''
+    AND p.password_hash = crypt(p_password, p.password_hash)
+  LIMIT 1;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Protect password_hash column from direct table queries
+REVOKE ALL ON public.profiles FROM anon, authenticated;
+GRANT SELECT (id, full_name, email, role, created_at) ON public.profiles TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.register_user_account(TEXT, TEXT, TEXT, TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.verify_user_login(TEXT, TEXT) TO anon, authenticated;
 
 -- Enable Row Level Security on all tables
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
@@ -206,44 +258,64 @@ ALTER TABLE public.road_reports ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.agent_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
 
--- Policies: Authenticated coordinators & administrators can read operational data;
--- Administrators have full write/delete; Coordinators can create/update operational workflows.
-CREATE POLICY "Profiles readable by authenticated users" ON public.profiles
-  FOR SELECT TO authenticated USING (true);
-CREATE POLICY "Users can insert own profile" ON public.profiles
-  FOR INSERT TO authenticated WITH CHECK (auth.uid() = id);
-CREATE POLICY "Admins can update any profile" ON public.profiles
-  FOR UPDATE TO authenticated USING (public.get_user_role() = 'administrator' OR auth.uid() = id);
+-- Drop any legacy policies from earlier schema versions
+DROP POLICY IF EXISTS "Profiles readable by authenticated users" ON public.profiles;
+DROP POLICY IF EXISTS "Users can insert own profile" ON public.profiles;
+DROP POLICY IF EXISTS "Admins can update any profile" ON public.profiles;
+DROP POLICY IF EXISTS "Public read safe profile fields" ON public.profiles;
 
-CREATE POLICY "Authenticated read emergencies" ON public.emergencies FOR SELECT TO authenticated USING (true);
-CREATE POLICY "Staff write emergencies" ON public.emergencies FOR INSERT TO authenticated WITH CHECK (public.get_user_role() IN ('administrator', 'coordinator'));
-CREATE POLICY "Staff update emergencies" ON public.emergencies FOR UPDATE TO authenticated USING (public.get_user_role() IN ('administrator', 'coordinator'));
-CREATE POLICY "Admin delete emergencies" ON public.emergencies FOR DELETE TO authenticated USING (public.get_user_role() = 'administrator');
+DROP POLICY IF EXISTS "Authenticated read emergencies" ON public.emergencies;
+DROP POLICY IF EXISTS "Staff write emergencies" ON public.emergencies;
+DROP POLICY IF EXISTS "Staff update emergencies" ON public.emergencies;
+DROP POLICY IF EXISTS "Admin delete emergencies" ON public.emergencies;
+DROP POLICY IF EXISTS "App access emergencies" ON public.emergencies;
 
-CREATE POLICY "Authenticated read suppliers" ON public.suppliers FOR SELECT TO authenticated USING (true);
-CREATE POLICY "Staff write suppliers" ON public.suppliers FOR INSERT TO authenticated WITH CHECK (public.get_user_role() IN ('administrator', 'coordinator'));
-CREATE POLICY "Staff update suppliers" ON public.suppliers FOR UPDATE TO authenticated USING (public.get_user_role() IN ('administrator', 'coordinator'));
+DROP POLICY IF EXISTS "Authenticated read suppliers" ON public.suppliers;
+DROP POLICY IF EXISTS "Staff write suppliers" ON public.suppliers;
+DROP POLICY IF EXISTS "Staff update suppliers" ON public.suppliers;
+DROP POLICY IF EXISTS "App access suppliers" ON public.suppliers;
 
-CREATE POLICY "Authenticated read resources" ON public.resources FOR SELECT TO authenticated USING (true);
-CREATE POLICY "Staff write resources" ON public.resources FOR ALL TO authenticated USING (public.get_user_role() IN ('administrator', 'coordinator'));
+DROP POLICY IF EXISTS "Authenticated read resources" ON public.resources;
+DROP POLICY IF EXISTS "Staff write resources" ON public.resources;
+DROP POLICY IF EXISTS "App access resources" ON public.resources;
 
-CREATE POLICY "Authenticated read vehicles" ON public.vehicles FOR SELECT TO authenticated USING (true);
-CREATE POLICY "Staff write vehicles" ON public.vehicles FOR ALL TO authenticated USING (public.get_user_role() IN ('administrator', 'coordinator'));
+DROP POLICY IF EXISTS "Authenticated read vehicles" ON public.vehicles;
+DROP POLICY IF EXISTS "Staff write vehicles" ON public.vehicles;
+DROP POLICY IF EXISTS "App access vehicles" ON public.vehicles;
 
-CREATE POLICY "Authenticated read relief_orders" ON public.relief_orders FOR SELECT TO authenticated USING (true);
-CREATE POLICY "Staff write relief_orders" ON public.relief_orders FOR ALL TO authenticated USING (public.get_user_role() IN ('administrator', 'coordinator'));
+DROP POLICY IF EXISTS "Authenticated read relief_orders" ON public.relief_orders;
+DROP POLICY IF EXISTS "Staff write relief_orders" ON public.relief_orders;
+DROP POLICY IF EXISTS "App access relief_orders" ON public.relief_orders;
 
-CREATE POLICY "Authenticated read order_items" ON public.order_items FOR SELECT TO authenticated USING (true);
-CREATE POLICY "Staff write order_items" ON public.order_items FOR ALL TO authenticated USING (public.get_user_role() IN ('administrator', 'coordinator'));
+DROP POLICY IF EXISTS "Authenticated read order_items" ON public.order_items;
+DROP POLICY IF EXISTS "Staff write order_items" ON public.order_items;
+DROP POLICY IF EXISTS "App access order_items" ON public.order_items;
 
-CREATE POLICY "Authenticated read deliveries" ON public.deliveries FOR SELECT TO authenticated USING (true);
-CREATE POLICY "Staff write deliveries" ON public.deliveries FOR ALL TO authenticated USING (public.get_user_role() IN ('administrator', 'coordinator'));
+DROP POLICY IF EXISTS "Authenticated read deliveries" ON public.deliveries;
+DROP POLICY IF EXISTS "Staff write deliveries" ON public.deliveries;
+DROP POLICY IF EXISTS "App access deliveries" ON public.deliveries;
 
-CREATE POLICY "Authenticated read road_reports" ON public.road_reports FOR SELECT TO authenticated USING (true);
-CREATE POLICY "Staff write road_reports" ON public.road_reports FOR ALL TO authenticated USING (public.get_user_role() IN ('administrator', 'coordinator'));
+DROP POLICY IF EXISTS "Authenticated read road_reports" ON public.road_reports;
+DROP POLICY IF EXISTS "Staff write road_reports" ON public.road_reports;
+DROP POLICY IF EXISTS "App access road_reports" ON public.road_reports;
 
-CREATE POLICY "Authenticated read agent_logs" ON public.agent_logs FOR SELECT TO authenticated USING (true);
-CREATE POLICY "Staff write agent_logs" ON public.agent_logs FOR ALL TO authenticated USING (public.get_user_role() IN ('administrator', 'coordinator'));
+DROP POLICY IF EXISTS "Authenticated read agent_logs" ON public.agent_logs;
+DROP POLICY IF EXISTS "Staff write agent_logs" ON public.agent_logs;
+DROP POLICY IF EXISTS "App access agent_logs" ON public.agent_logs;
 
-CREATE POLICY "Authenticated read notifications" ON public.notifications FOR SELECT TO authenticated USING (true);
-CREATE POLICY "Staff write notifications" ON public.notifications FOR ALL TO authenticated USING (public.get_user_role() IN ('administrator', 'coordinator'));
+DROP POLICY IF EXISTS "Authenticated read notifications" ON public.notifications;
+DROP POLICY IF EXISTS "Staff write notifications" ON public.notifications;
+DROP POLICY IF EXISTS "App access notifications" ON public.notifications;
+
+-- Create clean policies for direct database-backed app access
+CREATE POLICY "Public read safe profile fields" ON public.profiles FOR SELECT USING (true);
+CREATE POLICY "App access emergencies" ON public.emergencies FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "App access suppliers" ON public.suppliers FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "App access resources" ON public.resources FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "App access vehicles" ON public.vehicles FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "App access relief_orders" ON public.relief_orders FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "App access order_items" ON public.order_items FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "App access deliveries" ON public.deliveries FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "App access road_reports" ON public.road_reports FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "App access agent_logs" ON public.agent_logs FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "App access notifications" ON public.notifications FOR ALL USING (true) WITH CHECK (true);

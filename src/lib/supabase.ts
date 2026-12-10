@@ -1,14 +1,23 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-const supabaseUrl =
-  (import.meta.env.VITE_SUPABASE_URL as string | undefined) ||
-  (import.meta.env.NEXT_PUBLIC_SUPABASE_URL as string | undefined) ||
-  '';
+function cleanEnvValue(value: string | undefined): string {
+  if (!value) return '';
+  return value.trim().replace(/^["']+|["']+$/g, '').trim();
+}
 
-const supabaseAnonKey =
+const rawSupabaseUrl = cleanEnvValue(
+  (import.meta.env.VITE_SUPABASE_URL as string | undefined) ||
+    (import.meta.env.NEXT_PUBLIC_SUPABASE_URL as string | undefined)
+);
+
+const supabaseUrl = rawSupabaseUrl
+  .replace(/\/rest\/v1\/?$/i, '')
+  .replace(/\/+$/, '');
+
+const supabaseAnonKey = cleanEnvValue(
   (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) ||
-  (import.meta.env.NEXT_PUBLIC_SUPABASE_ANON_KEY as string | undefined) ||
-  '';
+    (import.meta.env.NEXT_PUBLIC_SUPABASE_ANON_KEY as string | undefined)
+);
 
 export const isSupabaseConfigured = Boolean(
   supabaseUrl &&
@@ -20,8 +29,8 @@ export const isSupabaseConfigured = Boolean(
 export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(supabaseUrl, supabaseAnonKey, {
       auth: {
-        persistSession: true,
-        autoRefreshToken: true,
+        persistSession: false,
+        autoRefreshToken: false,
       },
     })
   : null;

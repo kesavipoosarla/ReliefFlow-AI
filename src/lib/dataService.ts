@@ -31,7 +31,18 @@ const LOCAL_USERS_KEY = 'reliefflow_local_users_v1';
 
 interface LocalUserAccount {
   profile: Profile;
-  password: string;
+  passwordHash: string;
+}
+
+async function hashPasswordLocal(password: string): Promise<string> {
+  if (typeof crypto !== 'undefined' && crypto.subtle) {
+    const encoded = new TextEncoder().encode(password);
+    const digest = await crypto.subtle.digest('SHA-256', encoded);
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+  return password;
 }
 
 function makeUuid(): string {
@@ -74,33 +85,27 @@ function getLocalUsers(): LocalUserAccount[] {
 }
 
 export async function getCurrentSession(): Promise<Profile | null> {
-  if (isSupabaseConfigured && supabase) {
-    const { data } = await supabase.auth.getSession();
-    const user = data.session?.user;
-    if (!user) return null;
-
-    const { data: profileRow } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', user.id)
-      .maybeSingle();
-
-    if (profileRow) return profileRow as Profile;
-
-    const fallbackProfile: Profile = {
-      id: user.id,
-      full_name: (user.user_metadata?.full_name as string) || user.email || 'Coordinator',
-      email: user.email || '',
-      role: (user.user_metadata?.role as UserRole) || 'coordinator',
-      created_at: new Date().toISOString(),
-    };
-    await supabase.from('profiles').upsert(fallbackProfile);
-    return fallbackProfile;
-  }
-
   try {
     const raw = localStorage.getItem(LOCAL_AUTH_KEY);
-    return raw ? (JSON.parse(raw) as Profile) : null;
+    if (!raw) return null;
+    const cached = JSON.parse(raw) as Profile;
+
+    if (isSupabaseConfigured && supabase && cached?.id) {
+      const { data: profileRow } = await supabase
+        .from('profiles')
+        .select('id, full_name, email, role, created_at')
+        .eq('id', cached.id)
+        .maybeSingle();
+
+      if (profileRow) {
+        localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify(profileRow));
+        return profileRow as Profile;
+      }
+      localStorage.removeItem(LOCAL_AUTH_KEY);
+      return null;
+    }
+
+    return cached;
   } catch {
     return null;
   }
@@ -112,20 +117,32 @@ export async function signInWithEmail(
 ): Promise<{ profile: Profile | null; error: string | null }> {
   const cleanEmail = email.trim().toLowerCase();
   if (isSupabaseConfigured && supabase) {
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email: cleanEmail,
-      password,
+    const { data, error } = await supabase.rpc('verify_user_login', {
+      p_email: cleanEmail,
+      p_password: password,
     });
-    if (error || !data.user) {
-      return { profile: null, error: error?.message || 'Invalid credentials.' };
+
+    if (error) {
+      return { profile: null, error: error.message };
     }
-    const profile = await getCurrentSession();
-    return { profile, error: null };
+
+    const rows = (data ?? []) as Profile[];
+    const matchedProfile = rows[0] ?? null;
+    if (!matchedProfile) {
+      return {
+        profile: null,
+        error: 'Invalid email or password. Please check your details or register first.',
+      };
+    }
+
+    localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify(matchedProfile));
+    return { profile: matchedProfile, error: null };
   }
 
   const users = getLocalUsers();
+  const pwHash = await hashPasswordLocal(password);
   const matched = users.find(
-    (u) => u.profile.email.toLowerCase() === cleanEmail && u.password === password
+    (u) => u.profile.email.toLowerCase() === cleanEmail && u.passwordHash === pwHash
   );
   if (!matched) {
     return {
@@ -145,33 +162,24 @@ export async function signUpWithEmail(params: {
 }): Promise<{ profile: Profile | null; error: string | null }> {
   const cleanEmail = params.email.trim().toLowerCase();
   if (isSupabaseConfigured && supabase) {
-    const { data, error } = await supabase.auth.signUp({
-      email: cleanEmail,
-      password: params.password,
-      options: {
-        data: {
-          full_name: params.fullName.trim(),
-          role: params.role,
-        },
-      },
+    const { data, error } = await supabase.rpc('register_user_account', {
+      p_full_name: params.fullName.trim(),
+      p_email: cleanEmail,
+      p_password: params.password,
+      p_role: params.role,
     });
-    if (error || !data.user) {
-      return { profile: null, error: error?.message || 'Registration failed.' };
+
+    if (error) {
+      return { profile: null, error: error.message };
     }
-    if (!data.session) {
-      return {
-        profile: null,
-        error: 'Account created. Please confirm your email link before signing in.',
-      };
+
+    const rows = (data ?? []) as Profile[];
+    const newProfile = rows[0] ?? null;
+    if (!newProfile) {
+      return { profile: null, error: 'Registration failed.' };
     }
-    const newProfile: Profile = {
-      id: data.user.id,
-      full_name: params.fullName.trim(),
-      email: cleanEmail,
-      role: params.role,
-      created_at: new Date().toISOString(),
-    };
-    await supabase.from('profiles').upsert(newProfile);
+
+    localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify(newProfile));
     return { profile: newProfile, error: null };
   }
 
@@ -186,7 +194,8 @@ export async function signUpWithEmail(params: {
     role: params.role,
     created_at: new Date().toISOString(),
   };
-  users.push({ profile: newProfile, password: params.password });
+  const passwordHash = await hashPasswordLocal(params.password);
+  users.push({ profile: newProfile, passwordHash });
   localStorage.setItem(LOCAL_USERS_KEY, JSON.stringify(users));
   localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify(newProfile));
 
@@ -198,9 +207,6 @@ export async function signUpWithEmail(params: {
 }
 
 export async function signOutUser(): Promise<void> {
-  if (isSupabaseConfigured && supabase) {
-    await supabase.auth.signOut();
-  }
   localStorage.removeItem(LOCAL_AUTH_KEY);
 }
 
@@ -228,7 +234,7 @@ export async function loadAllData(): Promise<AppDatabaseState> {
       logsRes,
       notifRes,
     ] = await Promise.all([
-      supabase.from('profiles').select('*'),
+      supabase.from('profiles').select('id, full_name, email, role, created_at'),
       supabase.from('emergencies').select('*').order('created_at', { ascending: false }),
       supabase.from('suppliers').select('*').order('created_at', { ascending: false }),
       supabase.from('resources').select('*').order('updated_at', { ascending: false }),
